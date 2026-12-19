@@ -24,6 +24,7 @@ nav button[aria-selected=true]{background:var(--bg);color:#fff;font-weight:700}
 nav button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 #pages{flex:1;position:relative;min-height:0}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+#media{position:fixed;inset:0;z-index:20;background:var(--bg);padding-top:env(safe-area-inset-top,0px)}#media iframe{position:static}
 </style>
 </head>
 <body>
@@ -34,7 +35,8 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
 const TOOLS=[
   {id:"today",label:"بطاقات اليوم",path:"/snap-studio/"},
   {id:"write",label:"اكتب",path:"/snap-write/"},
-  {id:"short",label:"المختصر",path:"/mukhtasar/"}
+  {id:"short",label:"المختصر",path:"/mukhtasar/"},
+  {id:"find",label:"الباحث",path:"/snap/bahith.html"}
 ];
 const COLORS=["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"];
 const tabs=document.getElementById("tabs"),pages=document.getElementById("pages"),by=id=>TOOLS.find(t=>t.id===id);
@@ -42,7 +44,7 @@ let loaded=Date.now();
 const paint=()=>document.documentElement.style.setProperty("--day",COLORS[new Date().getDay()]);
 
 function frame(t,url){
-  if(!t.frame){const f=document.createElement("iframe");f.title=t.label;f.allow="web-share; clipboard-write; screen-wake-lock";f.onload=()=>links(f);t.frame=f;f.src=url||t.path;pages.append(f)}
+  if(!t.frame){const f=document.createElement("iframe");f.title=t.label;f.allow="web-share; clipboard-write; screen-wake-lock";f.onload=()=>{links(f);if(t.id!=="find")library(f)};t.frame=f;f.src=url||t.path;pages.append(f)}
   else if(url)t.frame.src=url}
 function show(id,url){
   const t=by(id)||TOOLS[0];frame(t,url);
@@ -59,6 +61,20 @@ function links(f){
     const write=by("write");
     if(u.pathname===write.path&&u.hash.startsWith("#d=")&&f!==write.frame){e.preventDefault();show("write",write.path+"?n="+Date.now()+u.hash)}
   })}
+
+// زر «من مكتبتي» تحت كل خانة اختيار صورة، في أي أداة، دون تغيير الأداة نفسها
+function library(f){
+  let d;try{d=f.contentDocument}catch(e){}if(!d||!d.body||d.body.dataset.lib)return;d.body.dataset.lib=1;
+  const scan=()=>{
+    d.querySelectorAll('input[type=file]:not([data-lib])').forEach(i=>{i.dataset.lib=1;const b=d.createElement("button");b.type="button";b.textContent="من مكتبتي";
+      b.style.cssText="display:block;width:100%;margin:8px 0 0;min-height:48px;padding:10px 14px;border:2px solid rgba(255,255,255,.55);border-radius:12px;background:none;color:#fff;font:700 16px Alexandria,Alx,system-ui;cursor:pointer";
+      b.onclick=()=>media(i);(i.closest("label")||i).after(b)});
+    d.querySelectorAll("iframe:not([data-lib])").forEach(x=>{x.dataset.lib=1;x.addEventListener("load",()=>library(x));library(x)})};
+  scan();new MutationObserver(scan).observe(d.body,{childList:true,subtree:true})}
+function media(input){
+  if(document.getElementById("media"))return;const o=document.createElement("div"),f=document.createElement("iframe");o.id="media";f.title="مكتبتي";f.src="/snap/bahith.html#pick"+(input.multiple?"-many":"");o.append(f);document.body.append(o);
+  window.mediaDone=files=>{o.remove();const t=by("find");if(t.frame)try{t.frame.contentWindow.refreshLibrary()}catch(e){}
+    if(!files.length||!input.isConnected)return;const w=input.ownerDocument.defaultView,x=new w.DataTransfer();files.forEach(k=>x.items.add(k));input.files=x.files;input.dispatchEvent(new w.Event("change",{bubbles:true}))}}
 
 TOOLS.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.textContent=t.label;
   b.onclick=()=>show(t.id);

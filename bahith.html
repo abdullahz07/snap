@@ -16,7 +16,7 @@ button,a.b{font:700 16px Alexandria,system-ui;min-height:46px;border:0;border-ra
 button:disabled{opacity:.6;cursor:default}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .sun{background:var(--sun);color:var(--ink)}.white{background:#fff;color:var(--ink)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#views,#kind{margin-bottom:12px}#kind{display:grid;grid-template-columns:1.55fr 1.1fr .8fr;gap:8px}#kind button{min-height:42px;padding:6px 4px;font-size:14.5px;white-space:nowrap}#views [aria-selected=true],#kind [aria-pressed=true]{background:#fff;color:var(--ink)}
+#views,#kind{margin-bottom:12px}#kind{display:grid;grid-template-columns:1fr 1fr;gap:8px}#kind button{min-height:42px;padding:6px 4px;font-size:14.5px;white-space:nowrap}#views [aria-selected=true],#kind [aria-pressed=true]{background:#fff;color:var(--ink)}
 form{display:grid;grid-template-columns:1fr auto;gap:10px}
 input[type=search],input[type=password]{width:100%;border:0;border-radius:12px;padding:12px 14px;font:500 17px Alexandria,system-ui;background:#fff;color:var(--ink);-webkit-appearance:none}
 #msg,#empty{margin:16px 0;font-size:15px}
@@ -41,7 +41,7 @@ body.pick main{padding-bottom:120px}
 <h1>الباحث</h1>
 <div class="two" id="views" role="tablist"><button type="button" role="tab" data-v="find">بحث</button><button type="button" role="tab" data-v="lib">مكتبتي</button></div>
 <section id="find">
-<div id="kind" role="group" aria-label="نوع البحث"><button type="button" data-k="img">أماكن وشخصيات</button><button type="button" data-k="pho">صور عامة</button><button type="button" data-k="vid">فيديو</button></div>
+<div id="kind" role="group" aria-label="نوع البحث"><button type="button" data-k="img">أماكن وشخصيات</button><button type="button" data-k="pho">صور عامة</button><button type="button" data-k="ovr">صور أكثر</button><button type="button" data-k="vid">فيديو</button></div>
 <form id="f"><input type="search" id="q" placeholder="مثل: الشيخ ابن باز" aria-label="ابحث عن صورة" enterkeyhint="search"><button class="sun" id="go">ابحث</button></form>
 <p id="msg" role="status">صور مجانية من ويكيميديا، ومع كل صورة اسم صاحبها ورخصتها.</p>
 <div class="grid" id="res"></div>
@@ -132,8 +132,8 @@ async function search(q){
 let kind="img",vpage=0,vq="";
 const box={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}}};
 const clean=k=>k.replace(/[^\x21-\x7e]/g,""),pkey=()=>clean(box.get("pixabay-key"));
-function setKind(k){kind=k;run++;for(const b of $("kind").children)b.setAttribute("aria-pressed",b.dataset.k===k);$("res").replaceChildren();$("more").hidden=true;$("go").disabled=false;$("kb").hidden=k==="img";keyState();
-  say(k==="img"?"صور مجانية من ويكيميديا، ومع كل صورة اسم صاحبها ورخصتها.":k==="pho"?"صور مجانية من Pixabay. اكتب وصفًا عامًا، مثل: قهوة عربية.":"مقاطع مجانية من Pixabay. اكتب وصفًا عامًا، مثل: صحراء عند الغروب.")}
+function setKind(k){kind=k;run++;for(const b of $("kind").children)b.setAttribute("aria-pressed",b.dataset.k===k);$("res").replaceChildren();$("more").hidden=true;$("go").disabled=false;$("kb").hidden=k==="img"||k==="ovr";keyState();
+  say(k==="img"?"صور مجانية من ويكيميديا، ومع كل صورة اسم صاحبها ورخصتها.":k==="ovr"?"مصدر احتياطي من Openverse إذا لم تجد ما تريد. المسموح حوالي 10 عمليات بحث في اليوم.":k==="pho"?"صور مجانية من Pixabay. اكتب وصفًا عامًا، مثل: قهوة عربية.":"مقاطع مجانية من Pixabay. اكتب وصفًا عامًا، مثل: صحراء عند الغروب.")}
 function keyState(){const k=pkey();$("ks").textContent=k?"المفتاح محفوظ في هذا الجهاز، وينتهي بـ "+k.slice(-4):"لا يوجد مفتاح محفوظ بعد.";$("kb").open=!k;$("kdel").hidden=!k}
 $("ksave").onclick=()=>{const k=clean($("kv").value.replace(/^.*key=/,"").replace(/&.*$/,""));if(!/^\d+-[0-9a-f]{20,}$/i.test(k)){say("هذا لا يشبه مفتاح Pixabay. يبدأ بأرقام ثم شرطة ثم حروف وأرقام.");$("msg").scrollIntoView({block:"center"});return}
   if(!box.set("pixabay-key",k)){say("المتصفح لم يسمح بالحفظ. أوقف التصفح الخاص وجرّب.");return}$("kv").value="";keyState();say("حُفظ المفتاح. ابحث الآن.");$("msg").scrollIntoView({block:"center"})};
@@ -148,6 +148,14 @@ async function english(q){if(!/[\u0600-\u06ff]/.test(q))return q;let memo={};try
   try{const j=await api("ar.wikipedia.org",{generator:"search",gsrlimit:1,gsrsearch:q,prop:"langlinks",lllang:"en"}),p=((j.query||{}).pages||[])[0],t=p&&norm(q).some(w=>norm(p.title).includes(w))&&((p.langlinks||[])[0]||{}).title;if(t)return keep(t.replace(/\s*\(.*?\)/,""))}catch(e){}
   return ""}
 // Pixabay يطلب حفظ نتيجة كل بحث 24 ساعة بدل تكراره
+// Openverse: الرخص التي تسمح بالنشر والتعديل فقط. حده اليومي صغير، فتُحفظ النتيجة 24 ساعة
+async function ovr(q,page){const id="ovr:"+page+":"+q.toLowerCase();let C={};try{C=JSON.parse(box.get("bahith-ovr"))||{}}catch(e){}const h=C[id];if(h&&Date.now()-h.t<864e5)return h.d;
+  const ask=async skip=>{const u=new URL("https://api.openverse.org/v1/images/");Object.entries(Object.assign({q,page_size:20,page,license_type:"commercial,modification"},skip?{}:{excluded_source:"wikimedia"})).forEach(([k,v])=>u.searchParams.set(k,v));const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{return await fetch(u,{signal:c.signal})}finally{clearTimeout(t)}};
+  let x=await ask();if(x.status===400)x=await ask(true);
+  if(!x.ok)throw Object.assign(new Error(x.status),{say:x.status===429?"انتهى حد Openverse لليوم، ويتجدد غدًا. استخدم بقية الأزرار.":x.status===403||x.status===503?"Openverse رفض الطلب من هذا الاتصال. جرّب لاحقًا، أو استخدم بقية الأزرار.":"Openverse لم يقبل الطلب (رمز "+x.status+")."});
+  const j=await x.json(),d={total:j.result_count||0,pages:j.page_count||1,hits:(j.results||[]).filter(i=>!i.mature).map(i=>({i:i.id,n:(i.title||"").slice(0,120),y:(i.creator||"").slice(0,48),u:i.url,p:i.foreign_landing_url,k:i.license,v:i.license_version,s:i.source,w:i.width||0,h:i.height||0}))};
+  for(const k of Object.keys(C))if(Date.now()-C[k].t>864e5)delete C[k];C[id]={t:Date.now(),d};box.set("bahith-ovr",JSON.stringify(C));return d}
+const asOpen=h=>{const T="https://api.openverse.org/v1/images/"+h.i+"/thumb/",free=/^(cc0|pdm)$/i.test(h.k);return {key:"openverse-"+h.i,small:T,view:h.u,urls:[T+"?full_size=true",h.u].filter(Boolean),title:h.n||"صورة",note:h.n+(h.s?" ("+h.s+")":""),by:h.y,lic:free?"ملكية عامة":"CC "+String(h.k).toUpperCase()+(h.v?" "+h.v:""),free,page:h.p,w:h.w,h:h.h,hit:true}};
 async function pix(q,page,pho){const id=(pho?"pho:":"pix:")+page+":"+q.toLowerCase();let C={};try{C=JSON.parse(box.get("bahith-pix"))||{}}catch(e){}const h=C[id];if(h&&Date.now()-h.t<864e5)return h.d;
   const u=new URL("https://pixabay.com/api/"+(pho?"":"videos/"));Object.entries(Object.assign({key:pkey(),q,per_page:30,page,safesearch:true},pho?{image_type:"photo"}:{})).forEach(([k,v])=>u.searchParams.set(k,v));
   const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);let x;try{x=await fetch(u,{signal:c.signal})}finally{clearTimeout(t)}
@@ -156,12 +164,12 @@ async function pix(q,page,pho){const id=(pho?"pho:":"pix:")+page+":"+q.toLowerCa
   for(const k of Object.keys(C))if(Date.now()-C[k].t>864e5)delete C[k];const K=Object.keys(C);if(K.length>9)delete C[K[0]];C[id]={t:Date.now(),d};box.set("bahith-pix",JSON.stringify(C));return d}
 const asClip=h=>({video:true,key:"pixabay-"+h.i,small:h.t,title:h.g,note:h.g,by:h.y,lic:"Pixabay",free:true,page:h.p,dur:h.d,w:h.w,h:h.h,url:h.u,show:h.n,bytes:h.z,hit:true});
 const asPhoto=h=>({key:"pixabay-img-"+h.i,small:h.f.replace(/_640(?=\.\w+)/,"_340")||h.c,view:h.f||h.l,urls:[h.l,h.c.replace(/_150(?=\.\w+$)/,"_1280"),h.f].filter(Boolean),title:h.g,note:h.g+(h.a?"، صورة مولّدة بالذكاء الاصطناعي":""),ai:!!h.a,by:h.y,lic:"Pixabay",free:true,page:h.p,w:h.w,h:h.h,hit:true});
-async function videos(q,more){const pho=kind==="pho";if(!pkey()){$("kb").open=true;say("الصق مفتاح Pixabay أولًا، مرة واحدة فقط، من آخر الصفحة.");$("kv").focus();return}
+async function videos(q,more){const pho=kind==="pho",ov=kind==="ovr";if(!ov&&!pkey()){$("kb").open=true;say("الصق مفتاح Pixabay أولًا، مرة واحدة فقط، من آخر الصفحة.");$("kv").focus();return}
   const id=more?run:++run,out=$("res"),live=()=>id===run;if(!more){out.replaceChildren();$("more").hidden=true;$("go").disabled=true;say("يبحث عن «"+q+"»...");vpage=0;vq=""}
   try{if(!more){vq=await english(q);if(!live())return;if(!vq){say("تعذرت ترجمة العبارة. اكتبها بالإنجليزية، أو احفظ مفتاح Google في المختصر.");return}}
-    const d=await pix(vq,vpage+1,pho);if(!live())return;vpage++;const L=d.hits.map(pho?asPhoto:asClip);out.append(...L.map(tile));$("more").hidden=vpage*30>=d.total||!L.length;
-    if(!more)say(L.length?(pho?"صور":"مقاطع")+" من Pixabay: "+d.total+(vq!==q?". بحثت بالإنجليزية عن: "+vq:"")+".":(pho?"لا توجد صور":"لا توجد مقاطع")+" بهذا الوصف"+(vq!==q?" ("+vq+")":"")+". جرّب وصفًا أعم.")}
-  catch(e){if(live())say(e.say||"تعذر الوصول إلى Pixabay. تأكد من الإنترنت وجرّب مرة ثانية.")}
+    const d=await(ov?ovr(vq,vpage+1):pix(vq,vpage+1,pho));if(!live())return;vpage++;const L=d.hits.map(ov?asOpen:pho?asPhoto:asClip);out.append(...L.map(tile));$("more").hidden=(ov?vpage>=d.pages:vpage*30>=d.total)||!L.length;
+    if(!more)say(L.length?(ov?"صور من Openverse: "+d.total+(d.total===240?" أو أكثر":""):(pho?"صور":"مقاطع")+" من Pixabay: "+d.total)+(vq!==q?". بحثت بالإنجليزية عن: "+vq:"")+".":(pho||ov?"لا توجد صور":"لا توجد مقاطع")+" بهذا الوصف"+(vq!==q?" ("+vq+")":"")+". جرّب وصفًا أعم.")}
+  catch(e){if(live())say(e.say||"تعذر الوصول إلى "+(ov?"Openverse":"Pixabay")+". تأكد من الإنترنت وجرّب مرة ثانية.")}
   finally{if(live())$("go").disabled=false}}
 for(const b of $("kind").children)b.onclick=()=>setKind(b.dataset.k);
 $("more").onclick=async()=>{if(kind!=="img"){$("more").disabled=true;await videos($("q").value.trim(),true);$("more").disabled=false;return}

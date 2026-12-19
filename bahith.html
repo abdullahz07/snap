@@ -22,7 +22,7 @@ input[type=search]{width:100%;border:0;border-radius:12px;padding:12px 14px;font
 #msg,#empty{margin:16px 0;font-size:15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
 .t{position:relative;background:var(--deep);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.t .pic{padding:0;border-radius:0;background:none;display:block;width:100%}.t img{display:block;width:100%;height:170px;object-fit:cover}
+.t .pic{padding:0;border-radius:0;background:none;display:block;width:100%}.t img{display:block;width:100%;height:170px;object-fit:cover}#res img:not(.in){opacity:0}
 .t .s{border-radius:0;font-size:15px}.t .s.ok{background:var(--sun);color:var(--ink);opacity:1}
 .t.on{outline:4px solid var(--sun)}.t .n{position:absolute;top:8px;right:8px;min-width:30px;height:30px;border-radius:50%;background:var(--sun);color:var(--ink);font-weight:800;display:grid;place-items:center}
 #more{width:100%;margin-top:16px}
@@ -90,23 +90,24 @@ const plain=h=>(new DOMParser().parseFromString(h||"","text/html").body.textCont
 function read(j){return ((j.query||{}).pages||[]).filter(p=>p.imageinfo).sort((a,b)=>(a.index||0)-(b.index||0)).map(p=>{const i=p.imageinfo[0],x=i.extmetadata||{},v=k=>plain(x[k]&&x[k].value),lic=v("LicenseShortName");
   return {key:p.title,mime:i.mime,w:i.width,h:i.height,small:i.thumburl,orig:i.url,bytes:i.size,page:i.descriptionurl,title:p.title.replace(/^[^:]+:/,"").replace(/\.\w+$/,"").replace(/_/g," "),note:v("ImageDescription").slice(0,220),by:v("Artist").slice(0,48),lic,licUrl:x.LicenseUrl&&x.LicenseUrl.value||"",free:/cc0|public domain|^pd|no restrictions/i.test(lic)}})
   .filter(r=>/^image\/(jpeg|png|webp)$/.test(r.mime)&&Math.max(r.w,r.h)>=500&&Math.min(r.w,r.h)>=250&&!seen.has(r.key)&&(seen.add(r.key),1))}
-const norm=t=>t.toLowerCase().replace(/[\u064b-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").split(/[^\p{L}\p{N}]+/u).map(w=>w.replace(/^ال/,"")).filter(w=>w.length>2&&!/^(شيخ|ملك|امير|مدينه|قصر|صوره|صور)$/.test(w));
+const norm=t=>t.toLowerCase().replace(/[\u064b-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").split(/[^\p{L}\p{N}]+/u).map(w=>w.replace(/^ال/,"")).filter(w=>w.length>2&&!/^(شيخ|ملك|امير|مدينه|قصر|صوره|صور|ابن|عبد|ibn|abd|the|and|saudi|arabia|district)$/.test(w));
 const commons=(s,o)=>api("commons.wikimedia.org",{generator:"search",gsrnamespace:6,gsrlimit:30,gsroffset:o||0,gsrsearch:"filetype:bitmap "+s,...INFO});
 async function search(q){
   const id=++run,out=$("res");seen=new Set();next=[];out.replaceChildren();$("more").hidden=true;$("go").disabled=true;say("يبحث عن «"+q+"»...");let bad=0,n=0;const live=()=>id===run;
-  const put=j=>{if(!live())return;const L=read(j);n+=L.length;out.append(...L.map(tile));if(n)say("عدد الصور: "+n+"، ويكمل البحث...")};
+  let names=norm(q);
+  const put=j=>{if(!live())return;const L=read(j);n+=L.length;L.forEach(r=>{const w=norm(r.title+" "+r.note);r.hit=!names.length||names.some(x=>w.includes(x));const t=tile(r);out.insertBefore(t,r.hit?out.querySelector('[data-hit=""]'):null)});if(n)say("عدد الصور: "+n+"، ويكمل البحث...")};
   const step=async f=>{if(live())try{await f()}catch(e){bad++}};
   const ask=s=>step(async()=>{const j=await commons(s);put(j);if(j.continue)next.push([s,j.continue.gsroffset])});
   let art=null,en="",qid="";
   // مقالة ويكيبيديا العربية عن الموضوع: منها صورها، واسمه بالإنجليزية لأن أكثر الصور مسماة به
   if(/[\u0600-\u06ff]/.test(q))await step(async()=>{const j=await api("ar.wikipedia.org",{generator:"search",gsrlimit:1,gsrsearch:q,prop:"langlinks|pageprops|images",lllang:"en",ppprop:"wikibase_item",imlimit:100}),p=((j.query||{}).pages||[])[0];
-    if(!p||!norm(q).some(w=>norm(p.title).includes(w)))return;art=p.title;en=((p.langlinks||[])[0]||{}).title||"";qid=(p.pageprops||{}).wikibase_item||"";
+    if(!p||!norm(q).some(w=>norm(p.title).includes(w)))return;art=p.title;en=((p.langlinks||[])[0]||{}).title||"";qid=(p.pageprops||{}).wikibase_item||"";names=[...new Set([...names,...norm(art),...norm(en)])];
     const F=(p.images||[]).map(i=>i.title.replace(/^[^:]+:/,"File:")).filter(t=>/\.(jpe?g|png|webp)$/i.test(t)&&!/flag|icon|logo|symbol|emblem|fleche|coat of arms|\bmap\b|stub|علم |شعار/i.test(t)).slice(0,50);
     if(F.length)put(await api("commons.wikimedia.org",{titles:F.join("|"),...INFO}))});
   await ask(q);
   if(qid)await step(async()=>{const j=await api("www.wikidata.org",{action:"wbgetclaims",entity:qid,property:"P373"}),c=(((j.claims||{}).P373||[])[0]||{}).mainsnak,v=c&&c.datavalue&&c.datavalue.value;
     if(v)put(await api("commons.wikimedia.org",{generator:"categorymembers",gcmtitle:"Category:"+v,gcmtype:"file",gcmlimit:40,...INFO}))});
-  if(art&&art!==q)await ask(art.replace(/\s*\(.*?\)/,""));
+  if(art&&art!==q)await ask('"'+art.replace(/\s*\(.*?\)/,"")+'"');
   if(en)await ask('"'+en.replace(/\s*\(.*?\)/,"")+'"');
   if(!live())return;$("go").disabled=false;$("more").hidden=!next.length;
   say(n?"عدد الصور: "+n+"."+(art&&art!==q?" الموضوع الأقرب: "+art+".":"")+" تأكد أنها للموضوع نفسه قبل النشر.":bad?"تعذر الوصول إلى ويكيميديا. تأكد من الإنترنت وجرّب مرة ثانية.":"لا توجد صور مجانية بهذا الاسم. جرّب اسمًا أقصر، أو بالإنجليزية.")}
@@ -117,14 +118,21 @@ $("f").onsubmit=e=>{e.preventDefault();const q=$("q").value.trim();if(!q){$("q")
 
 // المقاسات المسموحة في ويكيميديا ثابتة، ومنها 1280. وإذا تعذر المصغّر يؤخذ الأصل
 async function download(r){const L=[];if(r.w>1280&&/\/330px-/.test(r.small))L.push(r.small.replace("/330px-","/1280px-"));if(r.bytes<25e6)L.push(r.orig);if(!L.length)L.push(r.small);
-  let last;for(const u of L)try{const q=await fetch(u);if(!q.ok)throw new Error(q.status);return await q.blob()}catch(e){last=e}throw last}
+  let last;for(let n=0;n<3;n++){if(n)await new Promise(k=>setTimeout(k,2500*n));for(const u of L)try{const q=await fetch(u);if(!q.ok)throw new Error(q.status);return await q.blob()}catch(e){last=e}}throw last}
 const had=k=>mine.find(m=>m.src===k);
 async function keep(r,b){if(had(r.key))return had(r.key);b.disabled=true;b.textContent="يحفظ...";
   try{const m=await add(await download(r),{title:r.title,by:r.by,lic:r.lic,free:r.free,page:r.page,src:r.key});count();return m}
   catch(e){alert(full(e));b.textContent="حفظ"}finally{b.disabled=false}}
+// ويكيميديا ترفض الطلبات الكثيرة في لحظة واحدة: تُطلب المصغّرات بالتدريج عند ظهورها، وتُعاد المحاولة
+const line=[];let active=0,hold=0;
+const eye=new IntersectionObserver(E=>E.forEach(e=>{if(e.isIntersecting){eye.unobserve(e.target);line.push(e.target);pump()}}),{rootMargin:"300px"});
+function pump(){if(active>1||!line.length)return;const gap=hold-Date.now();if(gap>0){setTimeout(pump,gap+20);return}
+  const g=line.shift();if(!g.isConnected)return pump();active++;hold=Date.now()+150;let over=false;const end=ok=>{if(over)return;over=true;clearTimeout(t);active--;
+    if(ok)g.classList.add("in");else{g.removeAttribute("src");g.tries=(g.tries||0)+1;if(g.tries<7){hold=Date.now()+Math.min(6000,800*g.tries);line.push(g)}else g.classList.add("in")}pump()};
+  const t=setTimeout(()=>end(false),15000);g.onload=()=>end(true);g.onerror=()=>end(false);g.src=g.dataset.src;pump()}
 const marks=new Set(),mark=()=>marks.forEach(f=>f());
 function tile(r){const t=el("div","t"),p=btn("pic",null,()=>open(r)),g=new Image(),s=btn("s","حفظ",async()=>{const m=had(r.key);if(m){if(picking)choose(m);return}const k=await keep(r,s);mark();if(k&&picking&&!chosen.includes(k))choose(k)});
-  g.loading="lazy";g.src=r.small;g.alt=r.title;p.append(g);t.append(p,s);const f=()=>{const m=had(r.key),n=m?chosen.indexOf(m):-1;s.classList.toggle("ok",!!m);s.textContent=m?(picking?(n>=0?"مختارة":"اختر"):"في مكتبتك"):"حفظ";t.classList.toggle("on",n>=0)};marks.add(f);f();return t}
+  g.dataset.src=r.small;g.alt=r.title;p.append(g);t.append(p,s);eye.observe(g);t.dataset.hit=r.hit?1:"";const f=()=>{const m=had(r.key),n=m?chosen.indexOf(m):-1;s.classList.toggle("ok",!!m);s.textContent=m?(picking?(n>=0?"مختارة":"اختر"):"في مكتبتك"):"حفظ";t.classList.toggle("on",n>=0)};marks.add(f);f();return t}
 function lines(r){return [el("p","d",r.note||r.title),el("p","small","صاحبها: "+(r.by||"غير مذكور")+(r.lic?"، الرخصة: "+r.lic:"")),el("p","small",r.free?"مجانية دون شرط ذكر الاسم.":"تشترط ذكر صاحبها، ويكتبه التطبيق صغيرًا على طرف الصورة.")]}
 function open(r){const a=el("a","b","صفحة الصورة الأصلية"),g=new Image(),s=btn("sun",had(r.key)?"في مكتبتك":"احفظ في مكتبتي",async()=>{if(had(r.key))return;const k=await keep(r,s);if(k)s.textContent="في مكتبتك";mark()});a.href=r.page;a.target="_blank";a.rel="noopener";g.src=r.w>960?r.small.replace("/330px-","/960px-"):r.orig;g.alt=r.title;
   $("in").replaceChildren(btn("","رجوع",()=>$("box").close()),g,s,...lines(r),a);$("box").showModal();$("box").scrollTop=0}

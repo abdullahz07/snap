@@ -16,9 +16,9 @@ button,a.b{font:700 16px Alexandria,system-ui;min-height:46px;border:0;border-ra
 button:disabled{opacity:.6;cursor:default}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .sun{background:var(--sun);color:var(--ink)}.white{background:#fff;color:var(--ink)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#views{margin-bottom:18px}#views [aria-selected=true]{background:#fff;color:var(--ink)}
+#views,#kind{margin-bottom:12px}#kind button{min-height:42px}#views [aria-selected=true],#kind [aria-pressed=true]{background:#fff;color:var(--ink)}
 form{display:grid;grid-template-columns:1fr auto;gap:10px}
-input[type=search]{width:100%;border:0;border-radius:12px;padding:12px 14px;font:500 17px Alexandria,system-ui;background:#fff;color:var(--ink);-webkit-appearance:none}
+input[type=search],input[type=password]{width:100%;border:0;border-radius:12px;padding:12px 14px;font:500 17px Alexandria,system-ui;background:#fff;color:var(--ink);-webkit-appearance:none}
 #msg,#empty{margin:16px 0;font-size:15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
 .t{position:relative;background:var(--deep);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
@@ -28,7 +28,9 @@ input[type=search]{width:100%;border:0;border-radius:12px;padding:12px 14px;font
 #more{width:100%;margin-top:16px}
 .file{display:block;position:relative;text-align:center;border-radius:12px;padding:10px;font-weight:700;background:rgba(255,255,255,.16)}.file input{position:absolute;inset:0;opacity:0;width:100%}.file:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 dialog{border:0;padding:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;background:var(--bg);color:#fff;overflow-y:auto}
-dialog>div{max-width:640px;margin:auto;padding:14px 16px 40px;display:grid;gap:12px}dialog img{display:block;width:100%;max-height:56dvh;object-fit:contain;border-radius:12px;background:var(--deep)}
+dialog>div{max-width:640px;margin:auto;padding:14px 16px 40px;display:grid;gap:12px}#kb{margin-top:48px}#kb summary{cursor:pointer;min-height:44px;display:flex;align-items:center}#kb input{margin:8px 0 10px}#kb[open]{background:var(--deep);border-radius:14px;padding:4px 14px 14px}
+.len{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.72);border-radius:8px;padding:1px 9px;font-size:14px;font-weight:500}.novid{height:170px;display:grid;place-items:center}
+dialog img,dialog video{display:block;width:100%;max-height:56dvh;object-fit:contain;border-radius:12px;background:var(--deep)}
 dialog .d{overflow-wrap:anywhere}.small{font-size:14px;opacity:.9}
 #bar{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--deep);z-index:2}
 body.pick main{padding-bottom:120px}
@@ -39,14 +41,18 @@ body.pick main{padding-bottom:120px}
 <h1>الباحث</h1>
 <div class="two" id="views" role="tablist"><button type="button" role="tab" data-v="find">بحث</button><button type="button" role="tab" data-v="lib">مكتبتي</button></div>
 <section id="find">
+<div class="two" id="kind" role="group" aria-label="نوع البحث"><button type="button" data-k="img">صور</button><button type="button" data-k="vid">فيديو</button></div>
 <form id="f"><input type="search" id="q" placeholder="مثل: الشيخ ابن باز" aria-label="ابحث عن صورة" enterkeyhint="search"><button class="sun" id="go">ابحث</button></form>
 <p id="msg" role="status">صور مجانية من ويكيميديا، ومع كل صورة اسم صاحبها ورخصتها.</p>
 <div class="grid" id="res"></div>
-<button type="button" id="more" hidden>صور أكثر</button>
+<button type="button" id="more" hidden>المزيد</button>
+<details id="kb" hidden><summary>إعدادات مفتاح Pixabay</summary><p id="ks" class="small"></p>
+<input type="password" id="kv" aria-label="مفتاح Pixabay" placeholder="الصق المفتاح هنا" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">
+<div class="two"><button type="button" class="sun" id="ksave">حفظ في هذا الجهاز</button><button type="button" id="kdel">حذف المفتاح</button></div></details>
 </section>
 <section id="lib" hidden>
-<label class="file">أضف صورًا من جوالك<input type="file" id="own" accept="image/*" multiple></label>
-<p id="empty">مكتبتك فارغة. احفظ صورة من البحث، أو أضف من جوالك.</p>
+<label class="file">أضف من جوالك<input type="file" id="own" accept="image/*,video/*" multiple></label>
+<p id="empty">مكتبتك فارغة. احفظ من البحث، أو أضف من جوالك.</p>
 <div class="grid" id="mine"></div>
 </section>
 </main>
@@ -60,8 +66,8 @@ document.documentElement.style.setProperty("--day",["#5579A0","#4D7E72","#A16654
 const say=t=>$("msg").textContent=t||"";
 
 /* ---- المكتبة: محفوظة في هذا الجهاز فقط ---- */
-const db=new Promise((ok,no)=>{const r=indexedDB.open("studio-media",1);r.onupgradeneeded=()=>r.result.createObjectStore("items",{keyPath:"id",autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const store=async(mode,run)=>{const t=(await db).transaction("items",mode),q=run(t.objectStore("items"));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+const db=new Promise((ok,no)=>{const r=indexedDB.open("studio-media",2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("items"))d.createObjectStore("items",{keyPath:"id",autoIncrement:true});if(!d.objectStoreNames.contains("files"))d.createObjectStore("files",{keyPath:"id"})};r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>no(r.error)});
+const store=async(mode,run)=>{const t=(await db).transaction(["items","files"],mode),q=run(t.objectStore("items"),t.objectStore("files"));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
 let mine=[];const turl=new Map(),urlOf=m=>{if(!turl.has(m.id))turl.set(m.id,URL.createObjectURL(new Blob([m.thumb],{type:"image/jpeg"})));return turl.get(m.id)};
 async function cut(img,max,q){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=el("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
   const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)),o={buf:await b.arrayBuffer(),w:c.width,h:c.height};c.width=0;return o}
@@ -70,11 +76,22 @@ async function add(blob,info){const u=URL.createObjectURL(blob),i=new Image();i.
     const m=Object.assign({title:"",by:"",lic:"",free:true,page:"",src:""},info,{data:big.buf,w:big.w,h:big.h,thumb:small.buf,at:Date.now()});
     m.id=await store("readwrite",s=>s.add(m));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});mine.unshift(m);return m}
   finally{URL.revokeObjectURL(u)}}
-const full=e=>e&&e.name==="QuotaExceededError"?"مساحة المكتبة امتلأت. احذف صورًا قديمة وجرّب مرة ثانية.":"لم تُحفظ الصورة. جرّب مرة ثانية.";
+// المقطع: يُحفظ كما هو، ومعه صورة مصغّرة من أول لقطة
+async function frame(blob){const v=el("video"),u=URL.createObjectURL(blob);v.muted=v.playsInline=true;v.preload="auto";v.style.cssText="position:fixed;bottom:0;left:0;width:2px;height:2px;opacity:.01";document.body.append(v);const soon=(ev,ms)=>new Promise((ok,no)=>{v.addEventListener(ev,ok,{once:true});v.addEventListener("error",no,{once:true});setTimeout(no,ms)});
+  try{const l=soon("loadeddata",12000);v.src=u;v.load();v.play().then(()=>v.pause()).catch(()=>{});await l;const s=soon("seeked",2500).catch(()=>{});v.currentTime=Math.min(.4,v.duration/3||0);await s;const k=Math.min(1,400/Math.max(v.videoWidth,v.videoHeight)),c=el("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));return {thumb:await b.arrayBuffer(),w:v.videoWidth,h:v.videoHeight,dur:v.duration}}
+  finally{v.remove();URL.revokeObjectURL(u)}}
+async function addVideo(blob,info,poster){
+  if(blob.size>120e6)throw Object.assign(new Error("big"),{name:"TooBig"});let f=null;try{f=await frame(blob)}catch(e){if(!poster)throw e}
+  if(!f){let t=null;try{t=await(await fetch(poster)).arrayBuffer()}catch(e){}f={thumb:t,w:info.w||0,h:info.h||0,dur:info.dur||0}}
+  const m=Object.assign({title:"",by:"",lic:"",free:true,page:"",src:""},info,f,{kind:"video",mime:blob.type||"video/mp4",at:Date.now()}),data=await blob.arrayBuffer();
+  m.id=await new Promise(async(ok,no)=>{const t=(await db).transaction(["items","files"],"readwrite");let id;t.objectStore("items").add(m).onsuccess=e=>{id=e.target.result;t.objectStore("files").add({id,data})};t.oncomplete=()=>ok(id);t.onerror=t.onabort=()=>no(t.error)});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});mine.unshift(m);return m}
+const clip=async m=>new Blob([(await store("readonly",(i,f)=>f.get(m.id))).data],{type:m.mime});
+const full=e=>e&&e.name==="TooBig"?"المقطع أكبر من 120 ميجا. قصّره وجرّب مرة ثانية.":e&&e.name==="QuotaExceededError"?"مساحة المكتبة امتلأت. احذف أشياء قديمة وجرّب مرة ثانية.":"لم يكتمل الحفظ. جرّب مرة ثانية.";
 
 // الرخص التي تشترط ذكر صاحب الصورة: يُكتب اسمه صغيرًا على طرفها، في مكان لا تقصه البطاقة
 const credit=m=>m.free?"":"الصورة: "+(m.by||"ويكيميديا")+(m.lic?"، "+m.lic:"");
-async function fileOf(m){const name="photo-"+m.id+".jpg",t=credit(m),b=new Blob([m.data],{type:"image/jpeg"});if(!t)return new File([b],name,{type:"image/jpeg"});
+async function fileOf(m){if(m.kind==="video")return new File([await clip(m)],"video-"+m.id+(/webm/.test(m.mime)?".webm":/quicktime/.test(m.mime)?".mov":".mp4"),{type:m.mime});const name="photo-"+m.id+".jpg",t=credit(m),b=new Blob([m.data],{type:"image/jpeg"});if(!t)return new File([b],name,{type:"image/jpeg"});
   const u=URL.createObjectURL(b),i=new Image();i.src=u;await i.decode();const c=el("canvas"),x=c.getContext("2d");c.width=i.naturalWidth;c.height=i.naturalHeight;x.drawImage(i,0,0);URL.revokeObjectURL(u);
   const r=c.width/c.height,seen=r<=.8?Math.min(1,.671/r):1;let s=Math.max(11,(r<=.8?Math.min(c.width,c.height*.671):c.width)*.024);x.font=`500 ${s}px Alexandria,system-ui`;
   const room=c.height*(r<=.8?.42:.85),w=x.measureText(t).width;if(w>room)s*=room/w;x.font=`500 ${s}px Alexandria,system-ui`;
@@ -111,17 +128,53 @@ async function search(q){
   if(en)await ask('"'+en.replace(/\s*\(.*?\)/,"")+'"');
   if(!live())return;$("go").disabled=false;$("more").hidden=!next.length;
   say(n?"عدد الصور: "+n+"."+(art&&art!==q?" الموضوع الأقرب: "+art+".":"")+" تأكد أنها للموضوع نفسه قبل النشر.":bad?"تعذر الوصول إلى ويكيميديا. تأكد من الإنترنت وجرّب مرة ثانية.":"لا توجد صور مجانية بهذا الاسم. جرّب اسمًا أقصر، أو بالإنجليزية.")}
-$("more").onclick=async()=>{const id=run,J=next;next=[];$("more").disabled=true;$("more").textContent="يبحث...";let n=0;
+/* ---- الفيديو من Pixabay. المفتاح في ذاكرة هذا الجهاز فقط ---- */
+let kind="img",vpage=0,vq="";
+const box={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}}};
+const clean=k=>k.replace(/[^\x21-\x7e]/g,""),pkey=()=>clean(box.get("pixabay-key"));
+function setKind(k){kind=k;run++;for(const b of $("kind").children)b.setAttribute("aria-pressed",b.dataset.k===k);$("res").replaceChildren();$("more").hidden=true;$("go").disabled=false;$("kb").hidden=k!=="vid";keyState();
+  say(k==="img"?"صور مجانية من ويكيميديا، ومع كل صورة اسم صاحبها ورخصتها.":"مقاطع مجانية من Pixabay. اكتب وصفًا عامًا، مثل: صحراء عند الغروب.")}
+function keyState(){const k=pkey();$("ks").textContent=k?"المفتاح محفوظ في هذا الجهاز، وينتهي بـ "+k.slice(-4):"لا يوجد مفتاح محفوظ بعد.";$("kb").open=!k;$("kdel").hidden=!k}
+$("ksave").onclick=()=>{const k=clean($("kv").value.replace(/^.*key=/,"").replace(/&.*$/,""));if(!/^\d+-[0-9a-f]{20,}$/i.test(k)){say("هذا لا يشبه مفتاح Pixabay. يبدأ بأرقام ثم شرطة ثم حروف وأرقام.");$("msg").scrollIntoView({block:"center"});return}
+  if(!box.set("pixabay-key",k)){say("المتصفح لم يسمح بالحفظ. أوقف التصفح الخاص وجرّب.");return}$("kv").value="";keyState();say("حُفظ المفتاح. ابحث الآن عن مقطع.");$("msg").scrollIntoView({block:"center"})};
+$("kdel").onclick=()=>{box.set("pixabay-key",null);keyState();say("حُذف المفتاح من هذا الجهاز.")};
+// Pixabay لا يبحث بالعربية: تُترجم العبارة بمفتاح Google المحفوظ في المختصر، وتُحفظ الترجمة
+async function english(q){if(!/[\u0600-\u06ff]/.test(q))return q;let memo={};try{memo=JSON.parse(box.get("bahith-en"))||{}}catch(e){}if(memo[q])return memo[q];
+  const keep=t=>{const K=Object.keys(memo);if(K.length>150)delete memo[K[0]];memo[q]=t;box.set("bahith-en",JSON.stringify(memo));return t},g=clean(box.get("mukhtasar-key")),A="https://generativelanguage.googleapis.com/v1beta/";
+  if(g)try{const call=async(p,b)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const x=await fetch(A+p,{method:b?"POST":"GET",headers:Object.assign({"x-goog-api-key":g},b?{"Content-Type":"application/json"}:{}),body:b&&JSON.stringify(b),signal:c.signal});return x.ok?await x.json():null}finally{clearTimeout(t)}};
+      const L=((await call("models?pageSize=1000")||{}).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).filter(n=>/^gemini-\d.*flash/.test(n)&&!/image|tts|live|audio|robot|transcribe|computer|preview|exp/.test(n)).sort((a,b)=>/lite/.test(b)-/lite/.test(a)||parseFloat(b.slice(7))-parseFloat(a.slice(7))).slice(0,4);
+      for(const m of L){const j=await call("models/"+m+":generateContent",{contents:[{role:"user",parts:[{text:"Translate this Arabic search phrase into 1 to 4 simple English keywords for a stock video site. Reply with the keywords only.\nPhrase: "+q}]}]});
+        const t=(((((j||{}).candidates||[])[0]||{}).content||{}).parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join(" ").replace(/[^A-Za-z0-9 '-]+/g," ").replace(/\s+/g," ").trim().slice(0,80);if(t)return keep(t)}}catch(e){}
+  try{const j=await api("ar.wikipedia.org",{generator:"search",gsrlimit:1,gsrsearch:q,prop:"langlinks",lllang:"en"}),p=((j.query||{}).pages||[])[0],t=p&&norm(q).some(w=>norm(p.title).includes(w))&&((p.langlinks||[])[0]||{}).title;if(t)return keep(t.replace(/\s*\(.*?\)/,""))}catch(e){}
+  return ""}
+// Pixabay يطلب حفظ نتيجة كل بحث 24 ساعة بدل تكراره
+async function pix(q,page){const id="pix:"+page+":"+q.toLowerCase();let C={};try{C=JSON.parse(box.get("bahith-pix"))||{}}catch(e){}const h=C[id];if(h&&Date.now()-h.t<864e5)return h.d;
+  const u=new URL("https://pixabay.com/api/videos/");Object.entries({key:pkey(),q,per_page:30,page,safesearch:true}).forEach(([k,v])=>u.searchParams.set(k,v));
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);let x;try{x=await fetch(u,{signal:c.signal})}finally{clearTimeout(t)}
+  if(!x.ok){const m=await x.text().catch(()=>"");throw Object.assign(new Error(m),{say:x.status===429?"طلبات كثيرة خلال دقيقة. انتظر قليلًا وجرّب.":x.status===400&&/key/i.test(m)?"Pixabay رفض المفتاح. تأكد منه في الإعدادات آخر الصفحة.":"Pixabay لم يقبل الطلب (رمز "+x.status+")."})}
+  const j=await x.json(),pick=v=>v&&v.url&&v.size?v:null,d={total:j.totalHits||0,hits:(j.hits||[]).map(i=>{const V=i.videos||{},m=pick(V.medium),s=pick(V.small),b=m&&m.size<3e7?m:s||m||pick(V.tiny);return b&&{i:i.id,g:i.tags,d:i.duration,y:i.user,p:i.pageURL,u:b.url,w:b.width,h:b.height,z:b.size,n:(pick(V.small)||b).url,t:(V.small&&V.small.thumbnail)||(V.tiny&&V.tiny.thumbnail)||b.thumbnail||""}}).filter(Boolean)};
+  for(const k of Object.keys(C))if(Date.now()-C[k].t>864e5)delete C[k];const K=Object.keys(C);if(K.length>9)delete C[K[0]];C[id]={t:Date.now(),d};box.set("bahith-pix",JSON.stringify(C));return d}
+const asClip=h=>({video:true,key:"pixabay-"+h.i,small:h.t,title:h.g,note:h.g,by:h.y,lic:"Pixabay",free:true,page:h.p,dur:h.d,w:h.w,h:h.h,url:h.u,show:h.n,bytes:h.z,hit:true});
+async function videos(q,more){if(!pkey()){$("kb").open=true;say("الصق مفتاح Pixabay أولًا، مرة واحدة فقط، من آخر الصفحة.");$("kv").focus();return}
+  const id=more?run:++run,out=$("res"),live=()=>id===run;if(!more){out.replaceChildren();$("more").hidden=true;$("go").disabled=true;say("يبحث عن «"+q+"»...");vpage=0;vq=""}
+  try{if(!more){vq=await english(q);if(!live())return;if(!vq){say("تعذرت ترجمة العبارة. اكتبها بالإنجليزية، أو احفظ مفتاح Google في المختصر.");return}}
+    const d=await pix(vq,vpage+1);if(!live())return;vpage++;const L=d.hits.map(asClip);out.append(...L.map(tile));$("more").hidden=vpage*30>=d.total||!L.length;
+    if(!more)say(L.length?"مقاطع من Pixabay: "+d.total+(vq!==q?". بحثت بالإنجليزية عن: "+vq:"")+".":"لا توجد مقاطع بهذا الوصف"+(vq!==q?" ("+vq+")":"")+". جرّب وصفًا أعم.")}
+  catch(e){if(live())say(e.say||"تعذر الوصول إلى Pixabay. تأكد من الإنترنت وجرّب مرة ثانية.")}
+  finally{if(live())$("go").disabled=false}}
+for(const b of $("kind").children)b.onclick=()=>setKind(b.dataset.k);
+$("more").onclick=async()=>{if(kind==="vid"){$("more").disabled=true;await videos($("q").value.trim(),true);$("more").disabled=false;return}
+  const id=run,J=next;next=[];$("more").disabled=true;$("more").textContent="يبحث...";let n=0;
   for(const [s,o] of J)try{const j=await commons(s,o);if(id!==run)break;const L=read(j);n+=L.length;$("res").append(...L.map(tile));if(j.continue)next.push([s,j.continue.gsroffset])}catch(e){next.push([s,o])}
-  $("more").disabled=false;$("more").textContent="صور أكثر";if(id===run){$("more").hidden=!next.length;say(n?"صور جديدة: "+n:"لا توجد صور أخرى في هذه الدفعة.")}};
-$("f").onsubmit=e=>{e.preventDefault();const q=$("q").value.trim();if(!q){$("q").focus();return}$("q").blur();try{sessionStorage.setItem("bahith-q",q)}catch(x){}search(q)};
+  $("more").disabled=false;$("more").textContent="المزيد";if(id===run){$("more").hidden=!next.length;say(n?"صور جديدة: "+n:"لا توجد صور أخرى في هذه الدفعة.")}};
+$("f").onsubmit=e=>{e.preventDefault();const q=$("q").value.trim();if(!q){$("q").focus();return}$("q").blur();try{sessionStorage.setItem("bahith-q",q)}catch(x){}kind==="vid"?videos(q):search(q)};
 
 // المقاسات المسموحة في ويكيميديا ثابتة، ومنها 1280. وإذا تعذر المصغّر يؤخذ الأصل
-async function download(r){const L=[];if(r.w>1280&&/\/330px-/.test(r.small))L.push(r.small.replace("/330px-","/1280px-"));if(r.bytes<25e6)L.push(r.orig);if(!L.length)L.push(r.small);
+async function download(r){const L=r.video?[r.url]:[];if(!r.video&&r.w>1280&&/\/330px-/.test(r.small))L.push(r.small.replace("/330px-","/1280px-"));if(!r.video&&r.bytes<25e6)L.push(r.orig);if(!L.length)L.push(r.small);
   let last;for(let n=0;n<3;n++){if(n)await new Promise(k=>setTimeout(k,2500*n));for(const u of L)try{const q=await fetch(u);if(!q.ok)throw new Error(q.status);return await q.blob()}catch(e){last=e}}throw last}
 const had=k=>mine.find(m=>m.src===k);
 async function keep(r,b){if(had(r.key))return had(r.key);b.disabled=true;b.textContent="يحفظ...";
-  try{const m=await add(await download(r),{title:r.title,by:r.by,lic:r.lic,free:r.free,page:r.page,src:r.key});count();return m}
+  try{const I={title:r.title,by:r.by,lic:r.lic,free:r.free,page:r.page,src:r.key},m=r.video?await addVideo(await download(r),{...I,w:r.w,h:r.h,dur:r.dur},r.small):await add(await download(r),I);count();return m}
   catch(e){alert(full(e));b.textContent="حفظ"}finally{b.disabled=false}}
 // ويكيميديا ترفض الطلبات الكثيرة في لحظة واحدة: تُطلب المصغّرات بالتدريج عند ظهورها، وتُعاد المحاولة
 const line=[];let active=0,hold=0;
@@ -130,33 +183,34 @@ function pump(){if(active>1||!line.length)return;const gap=hold-Date.now();if(ga
   const g=line.shift();if(!g.isConnected)return pump();active++;hold=Date.now()+150;let over=false;const end=ok=>{if(over)return;over=true;clearTimeout(t);active--;
     if(ok)g.classList.add("in");else{g.removeAttribute("src");g.tries=(g.tries||0)+1;if(g.tries<7){hold=Date.now()+Math.min(6000,800*g.tries);line.push(g)}else g.classList.add("in")}pump()};
   const t=setTimeout(()=>end(false),15000);g.onload=()=>end(true);g.onerror=()=>end(false);g.src=g.dataset.src;pump()}
+const time=d=>{d=Math.round(d||0);return Math.floor(d/60)+":"+String(d%60).padStart(2,"0")};
 const marks=new Set(),mark=()=>marks.forEach(f=>f());
 function tile(r){const t=el("div","t"),p=btn("pic",null,()=>open(r)),g=new Image(),s=btn("s","حفظ",async()=>{const m=had(r.key);if(m){if(picking)choose(m);return}const k=await keep(r,s);mark();if(k&&picking&&!chosen.includes(k))choose(k)});
-  g.dataset.src=r.small;g.alt=r.title;p.append(g);t.append(p,s);eye.observe(g);t.dataset.hit=r.hit?1:"";const f=()=>{const m=had(r.key),n=m?chosen.indexOf(m):-1;s.classList.toggle("ok",!!m);s.textContent=m?(picking?(n>=0?"مختارة":"اختر"):"في مكتبتك"):"حفظ";t.classList.toggle("on",n>=0)};marks.add(f);f();return t}
-function lines(r){return [el("p","d",r.note||r.title),el("p","small","صاحبها: "+(r.by||"غير مذكور")+(r.lic?"، الرخصة: "+r.lic:"")),el("p","small",r.free?"مجانية دون شرط ذكر الاسم.":"تشترط ذكر صاحبها، ويكتبه التطبيق صغيرًا على طرف الصورة.")]}
-function open(r){const a=el("a","b","صفحة الصورة الأصلية"),g=new Image(),s=btn("sun",had(r.key)?"في مكتبتك":"احفظ في مكتبتي",async()=>{if(had(r.key))return;const k=await keep(r,s);if(k)s.textContent="في مكتبتك";mark()});a.href=r.page;a.target="_blank";a.rel="noopener";g.src=r.w>960?r.small.replace("/330px-","/960px-"):r.orig;g.alt=r.title;
-  $("in").replaceChildren(btn("","رجوع",()=>$("box").close()),g,s,...lines(r),a);$("box").showModal();$("box").scrollTop=0}
+  g.dataset.src=r.small;g.alt=r.title;p.append(g);t.append(p,s);if(r.video)t.append(el("span","len",time(r.dur)));eye.observe(g);t.dataset.hit=r.hit?1:"";const f=()=>{const m=had(r.key),n=m?chosen.indexOf(m):-1;s.classList.toggle("ok",!!m);s.textContent=m?(picking?(n>=0?"مختارة":"اختر"):"في مكتبتك"):"حفظ";t.classList.toggle("on",n>=0)};marks.add(f);f();return t}
+function lines(r){if(r.video||r.kind==="video")return [el("p","d",r.note||r.title),el("p","small","المدة: "+time(r.dur)+(r.by?"، صاحب المقطع: "+r.by:"")+(r.lic?"، المصدر: "+r.lic:"")),...(r.lic?[el("p","small","مجاني ولا يشترط ذكر الاسم. لا تستخدمه بما يسيء إلى شخص ظاهر فيه.")]:[])];return [el("p","d",r.note||r.title),el("p","small","صاحبها: "+(r.by||"غير مذكور")+(r.lic?"، الرخصة: "+r.lic:"")),el("p","small",r.free?"مجانية دون شرط ذكر الاسم.":"تشترط ذكر صاحبها، ويكتبه التطبيق صغيرًا على طرف الصورة.")]}
+function open(r){const a=el("a","b",r.video?"صفحة المقطع الأصلية":"صفحة الصورة الأصلية"),g=r.video?el("video"):new Image(),s=btn("sun",had(r.key)?"في مكتبتك":"احفظ في مكتبتي",async()=>{if(had(r.key))return;const k=await keep(r,s);if(k)s.textContent="في مكتبتك";mark()});a.href=r.page;a.target="_blank";a.rel="noopener";if(r.video){g.controls=g.playsInline=g.loop=true;g.poster=r.small;g.src=r.show}else{g.src=r.w>960?r.small.replace("/330px-","/960px-"):r.orig;g.alt=r.title}
+  $("in").replaceChildren(btn("","رجوع",()=>$("box").close()),g,s,...lines(r),a);$("box").onclose=()=>$("in").replaceChildren();$("box").showModal();$("box").scrollTop=0}
 
 async function share(m,b){b.disabled=true;try{const f=await fileOf(m);b.disabled=false;
-    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else alert("اضغط مطولًا على الصورة واحفظها")}
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else alert("هذا المتصفح لا يدعم المشاركة")}
   catch(e){if(e.name==="NotAllowedError")alert("الصورة جاهزة، اضغط الزر مرة ثانية");else if(e.name!=="AbortError")alert("لم تتم المشاركة")}finally{b.disabled=false}}
-function openMine(m){const g=new Image(),u=URL.createObjectURL(new Blob([m.data],{type:"image/jpeg"})),s=btn("white","مشاركة أو حفظ في الصور",()=>share(m,s));g.src=u;g.alt=m.title;
-  const x=btn("","حذف من مكتبتي",async()=>{if(!confirm("تحذف هذه الصورة من مكتبتك؟"))return;await store("readwrite",k=>k.delete(m.id));mine=mine.filter(k=>k!==m);count();mark();$("box").close()});
-  const L=m.src?lines({...m,note:m.title}):[];if(m.page){const a=el("a","b","صفحة الصورة الأصلية");a.href=m.page;a.target="_blank";a.rel="noopener";L.push(a)}
-  $("in").replaceChildren(btn("","رجوع",()=>$("box").close()),g,s,...L,x);$("box").showModal();$("box").scrollTop=0;$("box").onclose=()=>URL.revokeObjectURL(u)}
+async function openMine(m){const V=m.kind==="video",g=V?el("video"):new Image(),u=URL.createObjectURL(V?await clip(m):new Blob([m.data],{type:"image/jpeg"})),s=btn("white","مشاركة أو حفظ في الصور",()=>share(m,s));g.src=u;if(V)g.controls=g.playsInline=true;else g.alt=m.title;
+  const x=btn("","حذف من مكتبتي",async()=>{if(!confirm("تحذف هذا من مكتبتك؟"))return;await store("readwrite",(k,f)=>{f.delete(m.id);return k.delete(m.id)});mine=mine.filter(k=>k!==m);count();mark();$("box").close()});
+  const L=m.src||V?lines({...m,note:m.title||"مقطع من جوالك"}):[];if(m.page){const a=el("a","b",V?"صفحة المقطع الأصلية":"صفحة الصورة الأصلية");a.href=m.page;a.target="_blank";a.rel="noopener";L.push(a)}
+  $("in").replaceChildren(btn("","رجوع",()=>$("box").close()),g,s,...L,x);$("box").showModal();$("box").scrollTop=0;$("box").onclose=()=>{$("in").replaceChildren();URL.revokeObjectURL(u)}}
 
 /* ---- عرض المكتبة، ووضع الاختيار الذي تفتحه الأدوات الأخرى ---- */
 const picking=location.hash.startsWith("#pick"),many=location.hash==="#pick-many";let chosen=[];
 function choose(m){if(chosen.includes(m))chosen=chosen.filter(x=>x!==m);else chosen=many?[...chosen,m]:[m];count();mark()}
 function count(){$("views").lastElementChild.textContent="مكتبتي"+(mine.length?" ("+mine.length+")":"");$("empty").hidden=!!mine.length;
-  $("mine").replaceChildren(...mine.map(m=>{const t=el("div","t"),p=btn("pic",null,()=>picking?choose(m):openMine(m)),g=new Image(),n=chosen.indexOf(m);g.src=urlOf(m);g.alt=m.title||"صورة من جوالك";p.append(g);t.append(p);if(picking)p.setAttribute("aria-pressed",n>=0);if(n>=0){t.classList.add("on");t.append(el("span","n",many?n+1:"✓"))}return t}));
+  const shown=many?mine.filter(m=>m.kind!=="video"):mine;$("mine").replaceChildren(...shown.map(m=>{const t=el("div","t"),p=btn("pic",null,()=>picking?choose(m):openMine(m)),V=m.kind==="video",g=m.thumb?new Image():el("span","novid","فيديو"),n=chosen.indexOf(m);if(m.thumb){g.src=urlOf(m);g.alt=m.title||(V?"مقطع من جوالك":"صورة من جوالك")}p.append(g);t.append(p);if(V)t.append(el("span","len",time(m.dur)));if(picking)p.setAttribute("aria-pressed",n>=0);if(n>=0){t.classList.add("on");t.append(el("span","n",many?n+1:"✓"))}return t}));
   $("use").disabled=!chosen.length;$("use").textContent=many&&chosen.length?"استخدم ("+chosen.length+")":"استخدم"}
 function view(v){for(const b of $("views").children){b.setAttribute("aria-selected",b.dataset.v===v)}$("find").hidden=v!=="find";$("lib").hidden=v!=="lib"}
 for(const b of $("views").children)b.onclick=()=>view(b.dataset.v);
-$("own").onchange=async()=>{const F=[...$("own").files];$("own").value="";let bad=null;for(const f of F)try{const m=await add(f,{});if(picking&&(many||!chosen.length))chosen.push(m);count()}catch(e){bad=e}if(bad)alert(full(bad))};
+$("own").onchange=async()=>{const F=[...$("own").files];$("own").value="";let bad=null;for(const f of F)try{const V=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name),m=V?await addVideo(f,{}):await add(f,{});if(V&&many)continue;if(picking&&(many||!chosen.length))chosen.push(m);count()}catch(e){bad=e}if(bad)alert(full(bad))};
 if(picking){document.body.classList.add("pick");$("bar").hidden=false;$("cancel").onclick=()=>parent.mediaDone&&parent.mediaDone([]);
-  $("use").onclick=async()=>{$("use").disabled=true;$("use").textContent="يجهز الصور...";try{const F=[];for(const m of chosen)F.push(await fileOf(m));parent.mediaDone(F)}catch(e){alert("لم تجهز الصور، جرّب مرة ثانية");count()}}}
-view(picking?"lib":"find");count();
+  $("use").onclick=async()=>{$("use").disabled=true;$("use").textContent="يجهز...";try{const F=[];for(const m of chosen)F.push(await fileOf(m));parent.mediaDone(F)}catch(e){alert("لم تجهز الملفات، جرّب مرة ثانية");count()}}}
+if(many)$("kind").hidden=true;setKind("img");view(picking?"lib":"find");count();
 store("readonly",s=>s.getAll()).then(L=>{mine=L.reverse();count();mark()}).catch(()=>{$("empty").textContent="المتصفح لا يسمح بحفظ المكتبة هنا. أوقف التصفح الخاص وجرّب."});
 try{$("q").value=sessionStorage.getItem("bahith-q")||""}catch(e){}
 // حفظ أو حذف من شاشة الاختيار يظهر في لسان الباحث عند الرجوع إليه

@@ -73,7 +73,9 @@ function library(f){
   scan();new MutationObserver(scan).observe(d.body,{childList:true,subtree:true})}
 function media(input){
   if(document.getElementById("media"))return;const o=document.createElement("div"),f=document.createElement("iframe");o.id="media";f.title="مكتبتي";f.src="/snap/bahith.html#pick"+(input.multiple?"-many":"");o.append(f);document.body.append(o);
-  window.mediaDone=files=>{o.remove();const t=by("find");if(t.frame)try{t.frame.contentWindow.refreshLibrary()}catch(e){}
+  window.mediaDone=files=>{
+    // الملف يُنشأ باسم الصفحة التي ستستخدمه، وإلا رفضه مجهز الفيديو
+    const W=input.ownerDocument.defaultView;if(W)files=files.map(k=>new W.File([k],k.name,{type:k.type}));o.remove();const t=by("find");if(t.frame)try{t.frame.contentWindow.refreshLibrary()}catch(e){}
     if(!files.length||!input.isConnected)return;const w=input.ownerDocument.defaultView,x=new w.DataTransfer();files.forEach(k=>x.items.add(k));input.files=x.files;input.dispatchEvent(new w.Event("change",{bubbles:true}))}}
 
 TOOLS.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.textContent=t.label;

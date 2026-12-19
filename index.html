@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="الاستديو">
+<meta name="robots" content="noindex">
+<title>الاستديو</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&display=swap">
+<style>
+/* ألسنة في الأعلى، وتحتها الأداة المختارة. كل أداة في مستودعها، فإذا تعطلت واحدة لا تتأثر البقية */
+:root{--day:#9D647C;--bg:color-mix(in srgb,var(--day) 46%,#000);--line:color-mix(in srgb,var(--day) 70%,#000)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:Alexandria,system-ui,Tahoma,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+nav{flex:none;display:flex;gap:4px;align-items:flex-end;overflow-x:auto;scrollbar-width:none;background:var(--line);
+  padding:calc(8px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;border:0;border-radius:12px 12px 0 0;background:rgba(0,0,0,.22);color:rgba(255,255,255,.85);font:500 15px Alexandria,system-ui;padding:10px 12px;min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:#fff;font-weight:700}
+nav button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+#pages{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+</style>
+</head>
+<body>
+<nav role="tablist" aria-label="الأدوات" id="tabs"></nav>
+<div id="pages"></div>
+<script>
+// لإضافة أداة جديدة: أضف سطرًا هنا باسمها ومسارها
+const TOOLS=[
+  {id:"today",label:"بطاقات اليوم",path:"/snap-studio/"},
+  {id:"write",label:"اكتب",path:"/snap-write/"},
+  {id:"short",label:"المختصر",path:"/mukhtasar/"},
+  {id:"video",label:"الفيديو",path:"/snap-write/video.html"}
+];
+const COLORS=["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"];
+const tabs=document.getElementById("tabs"),pages=document.getElementById("pages"),by=id=>TOOLS.find(t=>t.id===id);
+let loaded=Date.now();
+const paint=()=>document.documentElement.style.setProperty("--day",COLORS[new Date().getDay()]);
+
+function frame(t,url){
+  if(!t.frame){const f=document.createElement("iframe");f.title=t.label;f.allow="web-share; clipboard-write; screen-wake-lock";f.onload=()=>links(f);t.frame=f;f.src=url||t.path;pages.append(f)}
+  else if(url)t.frame.src=url}
+function show(id,url){
+  const t=by(id)||TOOLS[0];frame(t,url);
+  TOOLS.forEach(x=>{const on=x===t;x.btn.setAttribute("aria-selected",on);x.btn.tabIndex=on?0:-1;if(x.frame)x.frame.hidden=!on});
+  t.btn.scrollIntoView({inline:"nearest",block:"nearest"});
+  try{localStorage.setItem("snap-tab",t.id)}catch(e){}}
+
+// الروابط داخل الأدوات: بطاقة من المختصر تفتح لسان اكتب، ورابط الخبر يفتح خارج التطبيق
+function links(f){
+  let d;try{d=f.contentDocument}catch(e){}if(!d)return;
+  d.addEventListener("click",e=>{
+    const a=e.target.closest&&e.target.closest("a[href]");if(!a)return;const u=new URL(a.href);
+    if(u.origin!==location.origin){e.preventDefault();window.open(u.href,"_blank","noopener");return}
+    const write=by("write");
+    if(u.pathname===write.path&&u.hash.startsWith("#d=")&&f!==write.frame){e.preventDefault();show("write",write.path+"?n="+Date.now()+u.hash)}
+  })}
+
+TOOLS.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.textContent=t.label;
+  b.onclick=()=>show(t.id);
+  b.onkeydown=e=>{const s=e.key==="ArrowLeft"?1:e.key==="ArrowRight"?-1:0;if(s){const n=TOOLS[(i+s+TOOLS.length)%TOOLS.length];show(n.id);n.btn.focus()}};
+  t.btn=b;tabs.append(b)});
+paint();let first="today";try{first=localStorage.getItem("snap-tab")||first}catch(e){}show(first);
+
+// عند الرجوع إلى التطبيق بعد ربع ساعة: تُجلب بطاقات اليوم الجديدة، إلا إذا كنت تعدل بطاقة
+document.addEventListener("visibilitychange",()=>{if(document.hidden||Date.now()-loaded<9e5)return;
+  loaded=Date.now();paint();const t=by("today");
+  try{if(t.frame&&t.frame.contentWindow.location.pathname===t.path)t.frame.contentWindow.location.reload()}catch(e){}});
+</script>
+</body>
+</html>

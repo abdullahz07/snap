@@ -89,11 +89,11 @@ function check(c,src){const have=new Set(nums(src)),bad=[...new Set(nums(c.title
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 // اسم ثابت لكل بطاقة، يُحفظ به تعديلك على نصها
 const head=s=>s?s+" | ":"";
-const card=c=>({id:c.id,day:new Date().getDay(),topic:c.topic||"معلومة",title:head(c.sub)+c.title,text:c.text,source:c.source,...(sealed()?{stamp:{...lastSeal(),on:true}}:{})});
+const card=c=>({id:c.id,day:new Date().getDay(),topic:c.topic||"معلومة",title:head(c.sub)+c.title,text:c.text,source:c.source});
 const edited=c=>{try{return JSON.parse(localStorage.getItem("snap-edit-"+c.id))}catch(e){}};
-// الختم: بقالب وألوان آخر ختم اخترته، على كل البطاقات أو على بطاقة واحدة من تعديلها
-const sealed=()=>{try{return localStorage.getItem("mukhtasar-seal")==="1"}catch(e){return false}};
-const lastSeal=()=>{try{return JSON.parse(localStorage.getItem("snap-stamp"))||{}}catch(e){return{}}};
+// الختم: تصميمه ومكان ظهوره من لسان الختم، ولكل بطاقة استثناء
+const jget=q=>{try{return JSON.parse(localStorage.getItem(q))}catch(e){return null}},jset=(q,v)=>{try{localStorage.setItem(q,JSON.stringify(v))}catch(e){}},localDay=()=>new Date().toLocaleDateString("en-CA");
+const sealAll=()=>{const m=jget("snap-seal");return m==="always"||m===localDay()},sealOn=id=>{const m=jget("snap-seal-cards")||{};return id in m?!!m[id]:sealAll()};
 // لون البطاقة الخاص، ولون اليوم تأخذه البطاقة وحدها من القالب
 const hues=()=>{try{return JSON.parse(localStorage.getItem("snap-cards"))||{}}catch(e){return{}}},raw=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const proof=c=>{const d=el("details");d.append(el("summary","","الجملة الأصلية"),el("p","",c.evidence||"غير متوفرة"));return d};
@@ -108,8 +108,8 @@ function show(){made=null;cards.forEach((c,i)=>c.id=new Date().toLocaleDateStrin
   b.onclick=async()=>{try{await navigator.clipboard.writeText(c.title+"\n"+c.text+(c.source?"\nالمصدر: "+c.source:""));b.textContent="تم النسخ"}catch(e){b.textContent="حدد النص وانسخه"}setTimeout(()=>b.textContent="نسخ",2000)};
   r.append(l,b);a.append(r);return a}))}
 // صفحة اكتب تُفتح هنا وترسم البطاقات بقالبها نفسه، فأي تغيير في القالب يصل إلى هنا وحده
-const art=new WeakMap();addEventListener("storage",e=>{if(e.key==="snap-days"&&!busy&&made)redraw("اللون")});
-let shown=0,made=null,pen=null,queue=Promise.resolve(),pics=[];
+const art=new WeakMap();addEventListener("storage",e=>{if(/^snap-(days|stamp|seal)$/.test(e.key)&&!busy&&made){clearTimeout(calm);calm=setTimeout(()=>{if(!busy&&made)redraw(e.key==="snap-days"?"اللون":"الختم")},700)}});
+let calm,shown=0,made=null,pen=null,queue=Promise.resolve(),pics=[];
 const today=()=>new Date().toLocaleDateString("en-CA"),nap=t=>new Promise(r=>setTimeout(r,t));
 function fit(w){const wrap=w.wrap,line=w.line;w.document.getElementById("topic").removeAttribute("maxlength");
   w.wrap=(t,f,m)=>t.includes(" | ")&&/^800/.test(f)?t.split(" | ").filter(x=>x.trim()).flatMap(x=>wrap(x,f,m)):wrap(t,f,m);
@@ -125,7 +125,7 @@ async function attach(w,file,look){const g=i=>w.document.getElementById(i),d=new
 const grab=async(w,c,sel)=>Promise.all([...w.document.querySelectorAll("#out "+sel)].map(async(i,n)=>{const b=await(await fetch(i.src)).blob(),x=/mp4/.test(b.type)?"mp4":/webm/.test(b.type)?"webm":/png/.test(b.type)?"png":"jpg";
   return new File([b],"card-"+(cards.indexOf(c)+1)+(n?"-"+(n+1):"")+"."+x,{type:b.type})}));
 const render=k=>queue=queue.catch(()=>{}).then(async()=>{const c=k.c,w=await studio(),d=edited(c)||{};
-  w.reset(Object.assign(card(c),d.text?{day:d.day,topic:d.topic,title:d.title,text:d.text,source:d.source}:{},k.media&&d.look?{look:d.look}:{},d.stamp?{stamp:d.stamp}:{},{tone:hues()[c.id]||""}));
+  w.reset(Object.assign(card(c),d.text?{day:d.day,topic:d.topic,title:d.title,text:d.text,source:d.source}:{},k.media&&d.look?{look:d.look}:{},{stamp:{...(d.stamp&&d.stamp.own?d.stamp:{}),on:sealOn(c.id)}},{tone:hues()[c.id]||""}));
   if(k.media)await attach(w,k.media,k.look);
   await w.draw();const f=await grab(w,c,"img");w.document.getElementById("nophoto").onclick();if(!f.length)throw new Error("empty");k.files=f});
 async function send(files){
@@ -149,8 +149,7 @@ function gallery(at){
     const r=el("div","r");r.append(btn("","مشاركة",()=>send(k.files)),btn("fill","تعديل وصورة",()=>edit(k,paint)));
     s.append(box,r,...c.warn.map(w=>el("p","w",w)),proof(c));B.push(b);S.push(s);nav.append(b)});
   const bad=made.map((k,i)=>k.c.warn.length?i+1:0).filter(Boolean);
-  const seal=btn("line",sealed()?"أزل الختم من كل البطاقات":"ضع الختم على كل البطاقات",()=>{if(busy)return;const on=!sealed();try{localStorage.setItem("mukhtasar-seal",on?"1":"0")}catch(e){}
-    for(const c of cards){const d=edited(c);if(d)try{localStorage.setItem("snap-edit-"+c.id,JSON.stringify(Object.assign(d,{stamp:on?{...lastSeal(),on:true}:{...d.stamp,on:false}})))}catch(e){}}redraw("الختم")});
+  const every=made.every(k=>sealOn(k.c.id)),seal=btn("line",every?"أزل الختم من كل البطاقات":"ضع الختم على كل البطاقات",()=>{if(busy)return;const m=jget("snap-seal-cards")||{};for(const c of cards)m[c.id]=every?0:1;jset("snap-seal-cards",m);redraw("الختم")});
   out.replaceChildren(...(many?[nav]:[]),...S,...(many?[all,chooser("أضف صورًا للبطاقات دفعة واحدة"),seal]:[]),...(many&&pics.length?[btn("line","تغيير توزيع الصور",spread)]:[]),...(many&&bad.length?[el("p","w","راجع قبل مشاركة الكل، البطاقات: "+bad.join("، "))]:[]),btn("line","رجوع إلى النصوص",()=>{show();top()}));
   pick(at||0);top()}
 
@@ -158,8 +157,8 @@ function gallery(at){
 async function edit(k,paint){
   if(busy)return;const c=k.c,key="snap-edit-"+c.id,old=localStorage.getItem(key),o=el("div","over"),bar=el("div","bar");let w=null,media=k.media||null;
   const close=()=>{o.remove();document.documentElement.style.overflow="";lock(false)};
-  const hue0=raw("snap-cards"),day0=raw("snap-days"),sync=()=>{if(raw("snap-days")!==day0)redraw("اللون")};
-  const no=btn("line","إلغاء",()=>{close();put("snap-cards",hue0);put("snap-days",day0);try{old===null?localStorage.removeItem(key):localStorage.setItem(key,old)}catch(e){}});
+  const hue0=raw("snap-cards"),day0=raw("snap-days"),seal0=raw("snap-seal-cards"),sync=()=>{if(raw("snap-days")!==day0)redraw("اللون")};
+  const no=btn("line","إلغاء",()=>{close();put("snap-cards",hue0);put("snap-seal-cards",seal0);put("snap-days",day0);try{old===null?localStorage.removeItem(key):localStorage.setItem(key,old)}catch(e){}});
   const yes=btn("all","تم",async()=>{const g=i=>w.document.getElementById(i);yes.disabled=no.disabled=true;
     try{let v=g("out").querySelector("video");
       if(g("share").disabled||(!v&&!g("vtools").hidden&&!g("tools").hidden)){yes.textContent="يجهز الفيديو...";

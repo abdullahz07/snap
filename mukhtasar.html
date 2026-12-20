@@ -125,7 +125,7 @@ async function attach(w,file,look){const g=i=>w.document.getElementById(i),d=new
 const grab=async(w,c,sel)=>Promise.all([...w.document.querySelectorAll("#out "+sel)].map(async(i,n)=>{const b=await(await fetch(i.src)).blob(),x=/mp4/.test(b.type)?"mp4":/webm/.test(b.type)?"webm":/png/.test(b.type)?"png":"jpg";
   return new File([b],"card-"+(cards.indexOf(c)+1)+(n?"-"+(n+1):"")+"."+x,{type:b.type})}));
 const render=k=>queue=queue.catch(()=>{}).then(async()=>{const c=k.c,w=await studio(),d=edited(c)||{};
-  w.reset(Object.assign(card(c),d.text?{day:d.day,topic:d.topic,title:d.title,text:d.text,source:d.source}:{},k.media&&d.look?{look:d.look}:{},{stamp:{...(d.stamp&&d.stamp.own?d.stamp:{}),on:sealOn(c.id)}},{tone:hues()[c.id]||""}));
+  w.reset(Object.assign(card(c),d.text?{day:d.day,topic:d.topic,title:d.title,text:d.text,source:d.source}:{},d.look?{look:d.look}:{},{stamp:{...(d.stamp&&d.stamp.own?d.stamp:{}),on:sealOn(c.id)}},{tone:hues()[c.id]||""}));
   if(k.media)await attach(w,k.media,k.look);
   await w.draw();const f=await grab(w,c,"img");w.document.getElementById("nophoto").onclick();if(!f.length)throw new Error("empty");k.files=f});
 async function send(files){

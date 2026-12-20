@@ -62,7 +62,7 @@ body.pick main{padding-bottom:120px}
 {
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const btn=(c,t,f)=>{const b=el("button",c,t);b.type="button";b.onclick=f;return b};
-document.documentElement.style.setProperty("--day",["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"][new Date().getDay()]);
+const hue=()=>{let c={};try{c=JSON.parse(localStorage.getItem("snap-days"))||{}}catch(e){}const d=new Date().getDay();document.documentElement.style.setProperty("--day",c[d]||["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"][d])};hue();addEventListener("storage",e=>{if(e.key==="snap-days")hue()});
 const say=t=>$("msg").textContent=t||"";
 
 /* ---- المكتبة: محفوظة في هذا الجهاز فقط ---- */

@@ -34,14 +34,15 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
 // لإضافة أداة جديدة: أضف سطرًا هنا باسمها ومسارها
 const TOOLS=[
   {id:"today",label:"بطاقات اليوم",path:"/snap-studio/"},
-  {id:"write",label:"اكتب",path:"/snap-write/"},
-  {id:"short",label:"المختصر",path:"/mukhtasar/"},
+  {id:"write",label:"اكتب",path:"/snap-studio/edit.html"},
+  {id:"short",label:"المختصر",path:"/snap/mukhtasar.html"},
   {id:"find",label:"الباحث",path:"/snap/bahith.html"}
 ];
 const COLORS=["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"];
 const tabs=document.getElementById("tabs"),pages=document.getElementById("pages"),by=id=>TOOLS.find(t=>t.id===id);
 let loaded=Date.now();
-const paint=()=>document.documentElement.style.setProperty("--day",COLORS[new Date().getDay()]);
+const paint=()=>{let c={};try{c=JSON.parse(localStorage.getItem("snap-days"))||{}}catch(e){}const d=new Date().getDay();document.documentElement.style.setProperty("--day",c[d]||COLORS[d])};
+addEventListener("storage",e=>{if(e.key==="snap-days")paint()});
 
 function frame(t,url){
   if(!t.frame){const f=document.createElement("iframe");f.title=t.label;f.allow="web-share; clipboard-write; screen-wake-lock";f.onload=()=>{links(f);if(t.id!=="find")library(f)};t.frame=f;f.src=url||t.path;pages.append(f)}
@@ -52,14 +53,12 @@ function show(id,url){
   t.btn.scrollIntoView({inline:"nearest",block:"nearest"});
   try{localStorage.setItem("snap-tab",t.id)}catch(e){}}
 
-// الروابط داخل الأدوات: بطاقة من المختصر تفتح لسان اكتب، ورابط الخبر يفتح خارج التطبيق
+// الروابط الخارجية داخل الأدوات، مثل رابط الخبر، تفتح خارج التطبيق
 function links(f){
   let d;try{d=f.contentDocument}catch(e){}if(!d)return;
   d.addEventListener("click",e=>{
     const a=e.target.closest&&e.target.closest("a[href]");if(!a)return;const u=new URL(a.href);
     if(u.origin!==location.origin){e.preventDefault();window.open(u.href,"_blank","noopener");return}
-    const write=by("write");
-    if(u.pathname===write.path&&u.hash.startsWith("#d=")&&f!==write.frame){e.preventDefault();show("write",write.path+"?n="+Date.now()+u.hash)}
   })}
 
 // زر «من مكتبتي» تحت كل خانة اختيار صورة، في أي أداة، دون تغيير الأداة نفسها

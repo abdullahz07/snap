@@ -215,17 +215,17 @@ async function openMine(m){const V=m.kind==="video",g=V?el("video"):new Image(),
   $("in").replaceChildren(btn("","رجوع",()=>$("box").close()),g,s,...L,x);$("box").showModal();$("box").scrollTop=0;$("box").onclose=()=>{$("in").replaceChildren();URL.revokeObjectURL(u)}}
 
 /* ---- عرض المكتبة، ووضع الاختيار الذي تفتحه الأدوات الأخرى ---- */
-const picking=location.hash.startsWith("#pick"),many=location.hash==="#pick-many";let chosen=[];
-function choose(m){if(chosen.includes(m))chosen=chosen.filter(x=>x!==m);else chosen=many?[...chosen,m]:[m];count();mark()}
+const picking=location.hash.startsWith("#pick"),mix=location.hash==="#pick-mix",many=mix||location.hash==="#pick-many";let chosen=[];
+function choose(m){if(chosen.includes(m))chosen=chosen.filter(x=>x!==m);else chosen=mix&&m.kind==="video"?[m]:many?[...chosen.filter(x=>!mix||x.kind!=="video"),m]:[m];count();mark()}
 function count(){$("views").lastElementChild.textContent="مكتبتي"+(mine.length?" ("+mine.length+")":"");$("empty").hidden=!!mine.length;
-  const shown=many?mine.filter(m=>m.kind!=="video"):mine;$("mine").replaceChildren(...shown.map(m=>{const t=el("div","t"),p=btn("pic",null,()=>picking?choose(m):openMine(m)),V=m.kind==="video",g=m.thumb?new Image():el("span","novid","فيديو"),n=chosen.indexOf(m);if(m.thumb){g.src=urlOf(m);g.alt=m.title||(V?"مقطع من جوالك":"صورة من جوالك")}p.append(g);t.append(p);if(V)t.append(el("span","len",time(m.dur)));if(picking)p.setAttribute("aria-pressed",n>=0);if(n>=0){t.classList.add("on");t.append(el("span","n",many?n+1:"✓"))}return t}));
-  $("use").disabled=!chosen.length;$("use").textContent=many&&chosen.length?"استخدم ("+chosen.length+")":"استخدم"}
+  const shown=many&&!mix?mine.filter(m=>m.kind!=="video"):mine;$("mine").replaceChildren(...shown.map(m=>{const t=el("div","t"),p=btn("pic",null,()=>picking?choose(m):openMine(m)),V=m.kind==="video",g=m.thumb?new Image():el("span","novid","فيديو"),n=chosen.indexOf(m);if(m.thumb){g.src=urlOf(m);g.alt=m.title||(V?"مقطع من جوالك":"صورة من جوالك")}p.append(g);t.append(p);if(V)t.append(el("span","len",time(m.dur)));if(picking)p.setAttribute("aria-pressed",n>=0);if(n>=0){t.classList.add("on");t.append(el("span","n",many?n+1:"✓"))}return t}));
+  $("use").disabled=!chosen.length;$("use").textContent=many&&chosen.length>1?"استخدم ("+chosen.length+")":"استخدم"}
 function view(v){for(const b of $("views").children){b.setAttribute("aria-selected",b.dataset.v===v)}$("find").hidden=v!=="find";$("lib").hidden=v!=="lib"}
 for(const b of $("views").children)b.onclick=()=>view(b.dataset.v);
-$("own").onchange=async()=>{const F=[...$("own").files];$("own").value="";let bad=null;for(const f of F)try{const V=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name),m=V?await addVideo(f,{}):await add(f,{});if(V&&many)continue;if(picking&&(many||!chosen.length))chosen.push(m);count()}catch(e){bad=e}if(bad)alert(full(bad))};
+$("own").onchange=async()=>{const F=[...$("own").files];$("own").value="";let bad=null;for(const f of F)try{const V=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name),m=V?await addVideo(f,{}):await add(f,{});if(V&&many&&!mix)continue;if(V&&mix)chosen=[];if(picking&&(many||!chosen.length))chosen.push(m);count()}catch(e){bad=e}if(bad)alert(full(bad))};
 if(picking){document.body.classList.add("pick");$("bar").hidden=false;$("cancel").onclick=()=>parent.mediaDone&&parent.mediaDone([]);
   $("use").onclick=async()=>{$("use").disabled=true;$("use").textContent="يجهز...";try{const F=[];for(const m of chosen)F.push(await fileOf(m));parent.mediaDone(F)}catch(e){alert("لم تجهز الملفات، جرّب مرة ثانية");count()}}}
-if(many)$("kind").lastElementChild.remove();setKind("img");view(picking?"lib":"find");count();
+if(many&&!mix)$("kind").lastElementChild.remove();setKind("img");view(picking?"lib":"find");count();
 store("readonly",s=>s.getAll()).then(L=>{mine=L.reverse();count();mark()}).catch(()=>{$("empty").textContent="المتصفح لا يسمح بحفظ المكتبة هنا. أوقف التصفح الخاص وجرّب."});
 try{$("q").value=sessionStorage.getItem("bahith-q")||""}catch(e){}
 // حفظ أو حذف من شاشة الاختيار يظهر في لسان الباحث عند الرجوع إليه

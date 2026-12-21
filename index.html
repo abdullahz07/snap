@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="الاستديو">
 <meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="/snap/icon-180.png">
+<link rel="manifest" href="/snap/manifest.json">
+<meta name="theme-color" content="#2f2540">
 <title>الاستديو</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&display=swap">
 <style>
@@ -40,7 +43,9 @@ const TOOLS=[
   {id:"video",label:"الفيديو",path:"/snap/fidyo.html"},
   {id:"sound",label:"الصوت",path:"/snap/sawt.html"},
   {id:"read",label:"اقرأ",path:"/snap/iqra.html"},
-  {id:"seal",label:"الختم",path:"/snap-studio/edit.html#seal"}
+  {id:"seal",label:"الختم",path:"/snap-studio/edit.html#seal"},
+  {id:"plan",label:"الجدول",path:"/snap/jadwal.html"},
+  {id:"care",label:"الصيانة",path:"/snap/siyana.html"}
 ];
 const COLORS=["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"];
 const tabs=document.getElementById("tabs"),pages=document.getElementById("pages"),by=id=>TOOLS.find(t=>t.id===id);

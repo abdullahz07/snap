@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>الصيانة</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700;800&display=swap">
+<style>
+:root{--day:#7C6EA5;--bg:color-mix(in srgb,var(--day) 46%,#000);--deep:color-mix(in srgb,var(--day) 28%,#000);--sun:#F2C14E;--ink:#1c2230}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:#fff;font:16px/1.7 Alexandria,system-ui,Tahoma,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:auto;padding:24px 16px 72px;display:grid;gap:14px}
+h1{font-size:36px;font-weight:800;line-height:1.15;margin:0}h2{font-size:20px;margin:0}p{margin:0}ol{margin:0;padding-inline-start:22px}
+button{font:700 16px Alexandria,system-ui;min-height:48px;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:rgba(255,255,255,.16);color:#fff;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.sun{background:var(--sun);color:var(--ink)}[aria-pressed=true]{background:#fff;color:var(--ink)}
+.card{background:var(--deep);border-radius:16px;padding:14px;display:grid;gap:10px}
+.small{font-size:14px;opacity:.9}.warn{font-size:14px;background:rgba(242,193,78,.14);border-inline-start:4px solid var(--sun);padding:8px 10px;border-radius:8px}
+.file{display:grid;place-items:center;position:relative;text-align:center;border-radius:12px;padding:9px 10px;font-weight:700;background:rgba(255,255,255,.16);min-height:48px}.file input{position:absolute;inset:0;opacity:0;width:100%}.file:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+#checks{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+#checks li{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:start;background:rgba(0,0,0,.16);border-radius:12px;padding:10px}
+#checks .i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px}
+.ok .i{background:#3f9d6b}.bad .i{background:#c4493d}.mid .i{background:var(--sun);color:var(--ink)}.off .i{background:rgba(255,255,255,.2)}.wait .i{background:rgba(255,255,255,.1)}
+#checks b{display:block}#checks p{font-size:14px;opacity:.88}#checks li button{margin-top:6px;min-height:40px;font-size:14px;padding:6px 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--sun)}
+</style>
+</head>
+<body>
+<main>
+<h1>الصيانة</h1>
+
+<section class="card" id="home" hidden>
+<h2>أضف الاستديو للشاشة الرئيسية</h2>
+<p class="small">يصير مثل التطبيق، ويقل احتمال أن يمسح الجوال بياناتك.</p>
+<ol class="small"><li>احفظ نسخة احتياطية أولًا من القسم تحت.</li><li>افتح الاستديو في سفاري، واضغط زر المشاركة <b>⬆︎</b> أسفل الشاشة.</li><li>اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».</li><li>افتح الاستديو من أيقونته الجديدة، وتعال هنا واضغط «استرجع من نسخة».</li></ol>
+<p class="warn">الاستديو من الشاشة الرئيسية له ذاكرة مستقلة عن سفاري، لذلك لا تظهر فيه مفاتيحك وأصواتك إلا بعد الاسترجاع.</p>
+</section>
+
+<section class="card">
+<h2>فحص الاستديو</h2>
+<p class="small">يتأكد من المفاتيح والمساحة ودعم الجوال وتشغيل الصباح. لا يستهلك من رصيد الأصوات.</p>
+<button type="button" class="sun" id="run">افحص الآن</button>
+<ul id="checks"></ul>
+<button type="button" id="copy" hidden>انسخ التقرير وأرسله لـ Claude</button>
+<p class="small" id="cmsg" role="status" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>النسخة الاحتياطية</h2>
+<p class="small" id="sum">يحسب ما عندك...</p>
+<button type="button" id="withkeys" aria-pressed="true">✓ مع المفاتيح</button>
+<p class="warn" id="keywarn">الملف فيه مفاتيحك. احفظه في ملفاتك أو iCloud، ولا ترسله لأحد.</p>
+<button type="button" class="sun" id="save">احفظ نسخة احتياطية</button>
+<div class="bar" id="bar" hidden><i></i></div>
+<label class="file">استرجع من نسخة<input type="file" id="load" data-lib="1" accept=".snapbak,application/octet-stream,*/*"></label>
+<p id="bmsg" role="status" aria-live="polite"></p>
+</section>
+</main>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const box={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+const hue=()=>{let c={};try{c=JSON.parse(box.get("snap-days"))||{}}catch(e){}const d=new Date().getDay();document.documentElement.style.setProperty("--day",c[d]||["#5579A0","#4D7E72","#A16654","#427E88","#8E7246","#7C6EA5","#9D647C"][d])};hue();
+const many=(n,one,few,lots)=>n===1?one:n===2?few[0]:n<=10?n+" "+few[1]:n+" "+lots;
+const mb=n=>n>=1048576?(n/1048576).toFixed(n>1e8?0:1)+" ميجا":Math.max(1,Math.round(n/1024))+" كيلو";
+const SECRET=["mukhtasar-key","pixabay-key","freesound-key","azure-key","eleven-key"],CACHE=["bahith-pix","sawt-fs","snap-tab"];
+const DBS=[["studio-media",2,["items","files"]],["studio-sounds",1,["sounds"]]];
+// يفتح قاعدة البيانات دون إنشاء ما ليس موجودًا، حتى لا يعطل صفحاتها
+const openDB=(name,v)=>new Promise((ok,no)=>{const r=indexedDB.open(name,v);r.onupgradeneeded=()=>{const d=r.result;if(name==="studio-media"){if(!d.objectStoreNames.contains("items"))d.createObjectStore("items",{keyPath:"id",autoIncrement:true});if(!d.objectStoreNames.contains("files"))d.createObjectStore("files",{keyPath:"id"})}else if(!d.objectStoreNames.contains("sounds"))d.createObjectStore("sounds",{keyPath:"id",autoIncrement:true})};
+  r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error("blocked"))});
+const all=(d,s)=>new Promise((ok,no)=>{const q=d.transaction(s).objectStore(s).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const standalone=()=>{try{return !!(parent.navigator.standalone||parent.matchMedia("(display-mode: standalone)").matches)}catch(e){return !!navigator.standalone}};
+$("home").hidden=standalone();
+
+/* ---- ملخص ما عندك ---- */
+async function summary(){try{const m=await openDB("studio-media",2),s=await openDB("studio-sounds",1),I=await all(m,"items"),S=await all(s,"sounds");m.close();s.close();
+  let u="";try{const e=await navigator.storage.estimate();u="، والاستديو يستخدم "+mb(e.usage||0)}catch(e){}
+  $("sum").textContent="في مكتبتك "+I.length+" (صور وفيديو)، وفي أصواتك "+S.length+u+".";return {I:I.length,S:S.length}}catch(e){$("sum").textContent="لم أقدر أقرأ المكتبة. أوقف التصفح الخاص.";return null}}
+summary();
+let keys=true;$("withkeys").onclick=()=>{keys=!keys;$("withkeys").setAttribute("aria-pressed",keys);$("withkeys").textContent=(keys?"✓ مع المفاتيح":"بدون المفاتيح");$("keywarn").hidden=!keys};
+
+/* ---- الحفظ: ملف واحد، أوله وصف بالنص، وبعده الملفات كما هي ---- */
+const bar=p=>{$("bar").hidden=p==null;$("bar").firstChild.style.width=Math.round((p||0)*100)+"%"};
+$("save").onclick=async()=>{const b=$("save");b.disabled=true;$("bmsg").textContent="يجمع البيانات...";bar(0);
+  try{const ls={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(CACHE.includes(k)||(!keys&&SECRET.includes(k)))continue;ls[k]=localStorage.getItem(k)}
+    const bins=[];let size=0;const pack=v=>{if(v instanceof ArrayBuffer||ArrayBuffer.isView(v)||v instanceof Blob){bins.push(v);size+=v.byteLength??v.size;return {$bin:bins.length-1}}
+      if(Array.isArray(v))return v.map(pack);if(v&&typeof v==="object"){const o={};for(const k in v)o[k]=pack(v[k]);return o}return v};
+    const db={};for(const [name,v,stores] of DBS){const d=await openDB(name,v);db[name]={};for(const s of stores)db[name][s]=pack(await all(d,s));d.close()}
+    const sizes=bins.map(x=>x.byteLength??x.size),head=new TextEncoder().encode(JSON.stringify({v:1,at:new Date().toISOString(),keys,ls,db,sizes})),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length);
+    const parts=[new TextEncoder().encode("SNAPBAK1"),len,head];for(const x of bins)parts.push(x instanceof Blob?x:new Uint8Array(x.buffer??x,x.byteOffset||0,x.byteLength));
+    const name="نسخة الاستديو "+new Date().toLocaleDateString("en-CA")+".snapbak",file=new File(parts,name,{type:"application/octet-stream"});bar(1);
+    $("bmsg").textContent="الملف جاهز ("+mb(file.size)+"). اختر «حفظ في الملفات» من نافذة المشاركة.";
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});$("bmsg").textContent="تم. احتفظ بالملف في مكان آمن";return}}catch(e){if(e.name==="AbortError"){$("bmsg").textContent="أُلغيت المشاركة. اضغط الزر مرة ثانية متى أردت";return}if(e.name==="NotAllowedError"){$("bmsg").textContent="الملف جاهز، اضغط الزر مرة ثانية";return}}
+    const a=el("a");a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove()}
+  catch(e){$("bmsg").textContent="لم تكتمل النسخة: "+(e.message||e.name)}finally{b.disabled=false;bar(null)}};
+
+/* ---- الاسترجاع: يضيف ما ليس عندك، ولا يحذف شيئًا ---- */
+$("load").onchange=async()=>{const f=$("load").files[0];$("load").value="";if(!f)return;$("bmsg").textContent="يقرأ الملف...";
+  try{const magic=new TextDecoder().decode(await f.slice(0,8).arrayBuffer());if(magic!=="SNAPBAK1")throw new Error("هذا ليس ملف نسخة احتياطية من الاستديو");
+    const n=new DataView(await f.slice(8,12).arrayBuffer()).getUint32(0),H=JSON.parse(new TextDecoder().decode(await f.slice(12,12+n).arrayBuffer()));
+    const offs=[];let o=12+n;for(const z of H.sizes){offs.push([o,z]);o+=z}
+    const unpack=async v=>{if(v&&typeof v==="object"&&"$bin" in v){const [a,z]=offs[v.$bin];return f.slice(a,a+z).arrayBuffer()}if(Array.isArray(v))return Promise.all(v.map(unpack));if(v&&typeof v==="object"){const r={};for(const k in v)r[k]=await unpack(v[k]);return r}return v};
+    const M=(H.db["studio-media"]||{}),S=(H.db["studio-sounds"]||{}),when=new Date(H.at).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"});
+    if(!confirm("نسخة "+when+": فيها "+(M.items||[]).length+" من المكتبة و"+(S.sounds||[]).length+" صوت"+(H.keys?" ومفاتيحك":"")+".\nتضاف لما عندك ولا يُحذف شيء. نكمل؟")){$("bmsg").textContent="";return}
+    let k=0;for(const [key,val] of Object.entries(H.ls||{})){if(box.set(key,val))k++}
+    const same=(a,b)=>a.at===b.at&&(a.title||a.name)===(b.title||b.name);let added=0,skipped=0;const total=(M.items||[]).length+(S.sounds||[]).length;bar(0);
+    { const d=await openDB("studio-media",2),have=await all(d,"items"),files=new Map((M.files||[]).map(x=>[x.id,x]));
+      for(const it of M.items||[]){if(have.some(h=>same(h,it))){skipped++;continue}const item=await unpack(it),old=item.id;delete item.id;const fr=files.get(old),data=fr?await unpack(fr.data):null;
+        await new Promise((ok,no)=>{const t=d.transaction(["items","files"],"readwrite");t.objectStore("items").add(item).onsuccess=e=>{if(data)t.objectStore("files").add({id:e.target.result,data})};t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});added++;bar((added+skipped)/total)}d.close()}
+    { const d=await openDB("studio-sounds",1),have=await all(d,"sounds");
+      for(const it of S.sounds||[]){if(have.some(h=>same(h,it))){skipped++;continue}const item=await unpack(it);delete item.id;
+        await new Promise((ok,no)=>{const t=d.transaction("sounds","readwrite");t.objectStore("sounds").add(item);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});added++;bar((added+skipped)/total)}d.close()}
+    try{for(const fr of parent.document.querySelectorAll("iframe"))try{fr.contentWindow.refreshLibrary&&fr.contentWindow.refreshLibrary()}catch(e){}}catch(e){}
+    $("bmsg").textContent="تم الاسترجاع: "+added+" عنصر جديد"+(skipped?"، و"+skipped+" موجود عندك من قبل":"")+"، و"+k+" إعداد. أغلق التطبيق وافتحه لتظهر الإعدادات في كل الألسنة.";summary()}
+  catch(e){$("bmsg").textContent=e.name==="QuotaExceededError"?"مساحة الجوال لا تكفي للاسترجاع":"لم يكتمل الاسترجاع: "+(e.message||e.name)}finally{bar(null)}};
+
+/* ---- الفحص ---- */
+const rows=[];
+function row(title){const li=el("li","wait"),i=el("span","i","…"),t=el("div");t.append(el("b",null,title),el("p",null,"يفحص..."));li.append(i,t);$("checks").append(li);
+  const r={title,li,set(kind,text,action){li.className=kind;i.textContent={ok:"✓",bad:"✕",mid:"!",off:"–"}[kind];t.querySelector("p").textContent=text;r.kind=kind;r.text=text;t.querySelectorAll("button").forEach(x=>x.remove());if(action)t.append(action)}};rows.push(r);return r}
+const act=(t,f)=>{const b=el("button",null,t);b.type="button";b.onclick=f;return b};
+async function get(url,opt={}){const c=new AbortController(),id=setTimeout(()=>c.abort(),20000);try{const r=await fetch(url,{...opt,signal:c.signal,cache:"no-store"});return {ok:r.ok,status:r.status,r}}catch(e){return {ok:false,status:0}}finally{clearTimeout(id)}}
+const keyRow=async(title,key,test,how)=>{const r=row(title),k=box.get(key).trim();if(!k){r.set("off","غير مضاف. "+how);return}
+  const x=await test(k);if(x.ok)r.set("ok",x.text||"يعمل");else r.set(x.status===401||x.status===403?"bad":"mid",x.status===401||x.status===403?"المفتاح مرفوض. افتح "+how.replace(/^.*?«/,"«")+" وضعه من جديد":x.status===429?"يعمل، لكن وصلت حد الاستخدام حاليًا":x.status?"رد غير متوقع (رمز "+x.status+")":"لم يصل الطلب. تأكد من الإنترنت، وأوقف VPN إن وجد")};
+$("run").onclick=async()=>{const b=$("run");b.disabled=true;b.textContent="يفحص...";$("checks").replaceChildren();rows.length=0;$("copy").hidden=true;$("cmsg").textContent="";
+  try{
+    { const r=row("الإنترنت");r.set(navigator.onLine?"ok":"bad",navigator.onLine?"متصل":"الجوال غير متصل")}
+    { const r=row("وضع التطبيق");standalone()?r.set("ok","مفتوح من الشاشة الرئيسية"):r.set("mid","مفتوح من المتصفح. أضفه للشاشة الرئيسية بالخطوات أعلى الصفحة") }
+    { const r=row("حماية البيانات من المسح");let p=false;try{p=await navigator.storage.persisted()}catch(e){}
+      if(p)r.set("ok","البيانات محمية");else r.set("mid","قد يمسحها الجوال إذا قلّت المساحة أو لم تفتح الاستديو مدة",act("اطلب الحماية",async()=>{let g=false;try{g=await navigator.storage.persist()}catch(e){}g?r.set("ok","البيانات محمية"):r.set("mid","الجوال لم يوافق الآن. الإضافة للشاشة الرئيسية والنسخة الاحتياطية تحميك")}))}
+    { const r=row("المساحة");try{const e=await navigator.storage.estimate(),u=e.usage||0,q=e.quota||0;r.set(q&&u/q>.8?"mid":"ok","المستخدم "+mb(u)+(q?" من "+mb(q)+" متاحة للاستديو":"")+(q&&u/q>.8?". احذف أشياء قديمة من المكتبة":""))}catch(e){r.set("off","الجوال لا يعطي هذه المعلومة")}}
+    { const r=row("مكتبتي وأصواتي"),s=await summary();s?r.set("ok",s.I+" في المكتبة، "+s.S+" في أصواتي"):r.set("bad","لم أقدر أقرأها. أوقف التصفح الخاص")}
+    { const r=row("تجهيز الفيديو");let ok=false;try{ok=!!window.VideoEncoder&&(await VideoEncoder.isConfigSupported({codec:"avc1.640028",width:1080,height:1920,bitrate:6e6,framerate:30})).supported}catch(e){}
+      r.set(ok?"ok":"bad",ok?"الجوال يدعم صنع الفيديو":"الجوال لا يدعم صنع الفيديو هنا. حدّث نظام الجوال")}
+    { const r=row("ترميز الصوت");let ok=false;try{ok=!!window.AudioEncoder&&(await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:48000,numberOfChannels:2,bitrate:128000})).supported}catch(e){}
+      r.set(ok?"ok":"mid",ok?"مدعوم في الجوال":"غير مدعوم مباشرة، والاستديو يستخدم البديل تلقائيًا (أبطأ قليلًا)")}
+    { const r=row("المشاركة إلى سناب");let ok=false;try{ok=!!navigator.canShare&&navigator.canShare({files:[new File(["x"],"a.png",{type:"image/png"})]})}catch(e){}
+      r.set(ok?"ok":"mid",ok?"تعمل":"هذا المتصفح لا يشارك الملفات. افتح الاستديو في سفاري")}
+    { const r=row("بطاقات الصباح"),x=await get("/snap-studio/?t="+Date.now());
+      if(!x.ok)r.set("bad","صفحة البطاقات لا تفتح (رمز "+x.status+")");
+      else{const h=await x.r.text(),m=(h.match(/<meta name="made" content="([^"]+)"/)||[])[1],n=(h.match(/<meta name="cards" content="(\d+)"/)||[])[1],e=+((h.match(/<meta name="problems" content="(\d+)"/)||[])[1]||0);
+        const day=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
+        if(m){const d=new Date(m),same=d.toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"})===day,at=d.toLocaleTimeString("ar",{timeZone:"Asia/Riyadh",hour:"numeric",minute:"2-digit"});
+          r.set(same?(e?"mid":"ok"):"mid",(same?"نجح اليوم الساعة "+at:"آخر تشغيل "+d.toLocaleDateString("ar",{timeZone:"Asia/Riyadh",weekday:"long",day:"numeric",month:"long"})+" الساعة "+at+". تأكد من GitHub Actions")+"، "+many(+n,"بطاقة واحدة",["بطاقتان","بطاقات"],"بطاقة")+(e?"، وفيه "+many(e,"تنبيه واحد",["تنبيهان","تنبيهات"],"تنبيهًا")+" تجده أسفل صفحة البطاقات":""))}
+        else{const want="بطاقات "+new Date().toLocaleDateString("ar",{weekday:"long",timeZone:"Asia/Riyadh"});r.set(h.includes(want)?"ok":"mid",h.includes(want)?"بطاقات اليوم موجودة":"بطاقات اليوم لم تظهر بعد")}}}
+    await keyRow("مفتاح Gemini (المختصر)","mukhtasar-key",async k=>{const x=await get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5",{headers:{"x-goog-api-key":k}});return x},"ضعه في «المختصر»");
+    await keyRow("مفتاح Pixabay (الباحث)","pixabay-key",async k=>{const x=await get("https://pixabay.com/api/?key="+encodeURIComponent(k)+"&q=sky&per_page=3");if(x.status===400)x.status=401;return x},"ضعه في «الباحث»");
+    await keyRow("مفتاح Freesound (الصوت)","freesound-key",async k=>get("https://freesound.org/apiv2/search/text/?query=rain&page_size=1&token="+encodeURIComponent(k)),"ضعه في «الصوت» ← ابحث عن صوت");
+    await keyRow("مفتاح Microsoft (اقرأ)","azure-key",async k=>get("https://"+(box.get("azure-region")||"uaenorth")+".tts.speech.microsoft.com/cognitiveservices/voices/list",{headers:{"Ocp-Apim-Subscription-Key":k}}),"ضعه في «اقرأ»");
+    await keyRow("مفتاح ElevenLabs (اقرأ)","eleven-key",async k=>{const x=await get("https://api.elevenlabs.io/v1/user/subscription",{headers:{"xi-api-key":k}});if(x.ok)try{const d=await x.r.json(),left=(d.character_limit||0)-(d.character_count||0);x.text="يعمل، وباقي لك "+left.toLocaleString("ar")+" حرف هذا الشهر"}catch(e){}return x},"ضعه في «اقرأ»");
+    $("copy").hidden=false;const bad=rows.filter(r=>r.kind==="bad").length,mid=rows.filter(r=>r.kind==="mid").length;$("cmsg").textContent=bad?many(bad,"مشكلة واحدة تحتاج حلًا",["مشكلتان تحتاجان حلًا","مشكلات تحتاج حلًا"],"مشكلة تحتاج حلًا"):mid?"كل شيء يعمل، وفيه "+many(mid,"ملاحظة واحدة",["ملاحظتان","ملاحظات"],"ملاحظة"):"كل شيء يعمل"}
+  finally{b.disabled=false;b.textContent="افحص مرة ثانية"}};
+// التقرير بلا أي مفتاح
+$("copy").onclick=async()=>{const t="تقرير الاستديو "+new Date().toLocaleString("ar",{timeZone:"Asia/Riyadh"})+"\n"+rows.map(r=>({ok:"✓",bad:"✕",mid:"!",off:"–"}[r.kind]||"؟")+" "+r.title+": "+r.text).join("\n")+"\n"+navigator.userAgent;
+  try{await navigator.clipboard.writeText(t);$("cmsg").textContent="نُسخ التقرير. الصقه في محادثتك مع Claude"}catch(e){try{await navigator.share({text:t})}catch(x){}}};
+</script>
+</body>
+</html>

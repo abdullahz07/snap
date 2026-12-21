@@ -26,6 +26,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(-
 label.r{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:15px}label.r output{min-width:46px;text-align:left;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--sun);height:30px}
 .small{font-size:14px;opacity:.9}#msg{font-size:15px;min-height:1em}
+.cap{display:grid;grid-template-columns:62px 1fr 40px;gap:8px;align-items:start}.cap span{font-size:13px;opacity:.85;padding-top:10px;font-variant-numeric:tabular-nums}.cap textarea{min-height:48px;font-size:16px;padding:8px 10px}.cap button{min-height:44px;padding:0}
 #view{display:block;width:min(100%,300px);aspect-ratio:9/16;margin:0 auto;border-radius:14px;background:#000}
 textarea{width:100%;border:0;border-radius:12px;padding:10px 14px;font:500 17px/1.5 Alexandria,system-ui;background:#fff;color:var(--ink);resize:vertical;min-height:76px}
 details{background:var(--deep);border-radius:16px;padding:4px 12px}details[open]{padding-bottom:12px}summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font-weight:700}details>div{display:grid;gap:10px}
@@ -64,6 +65,19 @@ video{display:block;width:100%;max-height:60dvh;border-radius:12px;background:#0
 <div class="sw" role="group" aria-label="لون النص"><button type="button" data-ink="#ffffff" style="background:#fff" aria-label="أبيض"></button><button type="button" data-ink="#F2C14E" style="background:#F2C14E" aria-label="أصفر"></button><button type="button" data-ink="#111111" style="background:#111" aria-label="أسود"></button><button type="button" id="tbox" style="width:auto;border-radius:12px;padding:0 14px;border:0">خلفية خلف النص</button></div>
 <div class="two" role="group" aria-label="مدة ظهور النص"><button type="button" data-tall="1">طوال الفيديو</button><button type="button" data-tall="0">أول 4 ثوانٍ</button></div>
 </div></details>
+
+<details id="capbox" hidden><summary id="capsum">ترجمة مكتوبة للكلام</summary><div>
+<p class="small">يستمع لكلام الفيديو ويكتبه على الشاشة في وقته، لمن يشاهد بلا صوت. يستخدم مفتاح Gemini الذي في «المختصر».</p>
+<button type="button" class="sun" id="capgo">استخرج الكلام</button>
+<p class="small" id="capmsg" role="status" aria-live="polite"></p>
+<div id="capedit" hidden>
+<p class="small">صحّح أي كلمة بالضغط عليها. التوقيت بجانب كل سطر.</p>
+<div id="caplist" style="display:grid;gap:8px"></div>
+<p class="small">التوقيت</p><div class="three" role="group" aria-label="تقديم أو تأخير الترجمة"><button type="button" data-shift="-0.3">أبكر قليلًا</button><button type="button" id="capzero">كما هو</button><button type="button" data-shift="0.3">أبطأ قليلًا</button></div>
+<p class="small">الحجم</p><div class="three" role="group" aria-label="حجم الترجمة"><button type="button" data-csize="50">صغير</button><button type="button" data-csize="62">متوسط</button><button type="button" data-csize="76">كبير</button></div>
+<p class="small">المكان</p><div class="two" role="group" aria-label="مكان الترجمة"><button type="button" data-cpos="bot">أسفل</button><button type="button" data-cpos="mid">الوسط</button></div>
+<button type="button" id="capoff">امسح الترجمة</button>
+</div></div></details>
 
 <section id="go" class="card" hidden>
 <h2>التجهيز</h2>
@@ -294,8 +308,8 @@ function render(){const L=$("list");L.replaceChildren();
       btn("","✕",()=>{clips.splice(i,1);const o=open.get(c.id);if(o){try{o.input.dispose()}catch(e){}open.delete(c.id)}render();shown=-1;preview()},"احذف هذا المقطع"));
     if(!c.has||c.kind==="image")tools.children[1].disabled=true;if(!i)tools.children[2].disabled=true;x.append(tools);
     d.append(g,r,x);L.append(d)});
-  const on=!!clips.length;for(const k of ["look","txt","go"])$(k).hidden=!on;$("done").hidden=true;sums()}
-function sums(){const T=total();$("scrub").max=Math.max(.05,T).toFixed(2);if(+$("scrub").value>T)$("scrub").value=0;$("total").textContent="طول الفيديو "+time(T)+(T>60?". سناب ينشر المقطع الطويل أجزاءً، أو قسّمه هنا":"");
+  const on=!!clips.length;for(const k of ["look","txt","go","capbox"])$(k).hidden=!on;$("done").hidden=true;sums()}
+function sums(){const T=total();if(typeof caps!=="undefined"&&caps.length&&capSig&&capSig!==sig())$("capmsg").textContent="غيّرت المقاطع بعد الاستخراج، فقد يتأخر التوقيت. اضغط «استخرج الكلام من جديد»";$("scrub").max=Math.max(.05,T).toFixed(2);if(+$("scrub").value>T)$("scrub").value=0;$("total").textContent="طول الفيديو "+time(T)+(T>60?". سناب ينشر المقطع الطويل أجزاءً، أو قسّمه هنا":"");
   $("split").hidden=T<=60;press($("seal"),S.seal);$("seal").textContent=S.seal?"✓ مع ختمك":"بلا ختم، اضغط لإضافة ختمك";press($("split"),S.split);$("scv").textContent=time(+$("scrub").value);
   document.querySelectorAll("[data-fit]").forEach(b=>press(b,b.dataset.fit===S.fit));document.querySelectorAll("[data-pos]").forEach(b=>press(b,b.dataset.pos===S.pos));document.querySelectorAll("[data-size]").forEach(b=>press(b,+b.dataset.size===S.size));
   document.querySelectorAll("[data-ink]").forEach(b=>press(b,b.dataset.ink===S.ink));press($("tbox"),S.box);document.querySelectorAll("[data-tall]").forEach(b=>press(b,(b.dataset.tall==="1")===S.tall))}
@@ -310,6 +324,16 @@ function paint(x,src,sw,sh,rot,k=1){const w=W*k,h=H*k,turned=rot%2===1,iw=turned
   const t=tiny.getContext("2d"),c2=48/h*cover;t.clearRect(0,0,27,48);put(t,src,13.5,24,iw*c2,ih*c2);x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(tiny,0,0,w,h);x.fillStyle="rgba(0,0,0,.32)";x.fillRect(0,0,w,h);put(x,src,w/2,h/2,iw*fit,ih*fit)}
 // النص فوق الفيديو: يُرسم مرة واحدة ويُلصق على كل لقطة
 let textLayer=null;
+/* ---- الترجمة المكتوبة ---- */
+let caps=[],capSig="",capShift=0;const C={size:62,pos:"bot"};try{Object.assign(C,JSON.parse(box.get("fidyo-cap"))||{})}catch(e){}
+const sig=()=>clips.map(c=>[c.id,c.a,c.b,c.speed,c.mute].join(",")).join("|"),capCache=new Map();
+function capAt(t){t-=capShift;return caps.find(c=>t>=c.s&&t<c.e&&c.t.trim())}
+function capLayer(seg){const k=seg.t+"|"+C.size+"|"+C.pos+"|"+(sealLayer?sealLayer.top:0)+"|"+(S.text.trim()&&S.pos==="bot"?1:0);if(capCache.has(k))return capCache.get(k);if(capCache.size>300)capCache.clear();
+  const c=el("canvas"),x=c.getContext("2d"),fs=C.size;c.width=W;c.height=H;x.font="700 "+fs+"px Alexandria, system-ui, sans-serif";x.direction="rtl";x.textAlign="center";x.textBaseline="middle";
+  const max=W-180,L=[];let line="";for(const w of seg.t.trim().split(/\s+/)){const q=line?line+" "+w:w;if(x.measureText(q).width>max&&line){L.push(line);line=w}else line=q}L.push(line);
+  const lh=fs*1.4,bh=L.length*lh,low=sealLayer&&sealLayer.top>H/2?Math.min(H-300,sealLayer.top-40):H-300,bottom=S.text.trim()&&S.pos==="bot"&&textLayer?H*.66:low,cy=C.pos==="mid"?H*.56:bottom-bh/2,bw=Math.min(W-60,Math.max(...L.map(l=>x.measureText(l).width))+56);
+  x.fillStyle="rgba(0,0,0,.62)";x.beginPath();x.roundRect((W-bw)/2,cy-bh/2-16,bw,bh+32,20);x.fill();x.fillStyle="#fff";L.forEach((l,i)=>x.fillText(l,W/2,cy-bh/2+lh*(i+.5)));capCache.set(k,c);return c}
+function drawCap(x,t,k=1){const seg=capAt(t);if(seg)x.drawImage(capLayer(seg),0,0,W*k,H*k)}
 async function makeText(){textLayer=null;const t=S.text.trim();if(!t)return;await document.fonts.load("700 "+S.size+"px Alexandria","ابت").catch(()=>{});
   const c=el("canvas"),x=c.getContext("2d");c.width=W;c.height=H;x.font="700 "+S.size+"px Alexandria, system-ui, sans-serif";x.direction="rtl";x.textAlign="center";x.textBaseline="middle";
   const max=W-160,L=[];for(const para of t.split("\n")){let line="";for(const word of para.split(/\s+/)){const q=line?line+" "+word:word;if(x.measureText(q).width>max&&line){L.push(line);line=word}else line=q}L.push(line)}
@@ -325,7 +349,7 @@ let shown=-1,pv=0;
 async function preview(changed,k){const id=++pv;if(changed&&changed.kind==="video"&&(k==="a"||k==="b")){let s=0;for(const c of clips){if(c===changed)break;s+=span(c)}$("scrub").value=Math.min(+$("scrub").max,s+(k==="b"?span(changed)-.05:0)).toFixed(2)}
   await new Promise(r=>setTimeout(r,60));if(id!==pv)return;const T=+$("scrub").value,p=at(T),v=$("view"),x=v.getContext("2d");$("scv").textContent=time(T);if(!p){x.fillStyle="#000";x.fillRect(0,0,v.width,v.height);return}
   let src=null,sw=0,sh=0;if(p.c.kind==="image"){src=p.c.img;sw=src.width;sh=src.height}else{const o=open.get(p.c.id);const f=o&&await o.sink.getCanvas(p.t).catch(()=>null);if(id!==pv)return;if(f){src=f.canvas;sw=src.width;sh=src.height}}
-  if(S.seal&&!sealLayer){sealLayer=await SEAL.layer(W,H).catch(()=>null);textLayer=null}if(!S.seal)sealLayer=null;if(textLayer===null&&S.text.trim())await makeText();if(id!==pv)return;paint(x,src,sw,sh,p.c.rot,v.width/W);if(textLayer&&(S.tall||T<4))x.drawImage(textLayer,0,0,v.width,v.height);if(S.seal&&sealLayer)x.drawImage(sealLayer,0,0,v.width,v.height)}
+  if(S.seal&&!sealLayer){sealLayer=await SEAL.layer(W,H).catch(()=>null);textLayer=null}if(!S.seal)sealLayer=null;if(textLayer===null&&S.text.trim())await makeText();if(id!==pv)return;paint(x,src,sw,sh,p.c.rot,v.width/W);if(textLayer&&(S.tall||T<4))x.drawImage(textLayer,0,0,v.width,v.height);if(S.seal&&sealLayer)x.drawImage(sealLayer,0,0,v.width,v.height);drawCap(x,T,v.width/W)}
 $("scrub").oninput=()=>preview();
 document.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{S.fit=b.dataset.fit;keep();sums();preview()});
 const retext=()=>{keep();sums();makeText().then(()=>preview())};
@@ -362,15 +386,48 @@ async function film(t0,t1,tell){await aac();sealLayer=S.seal?await SEAL.layer(W,
   const frames=Math.max(1,Math.round((t1-t0)*FPS));let f=0,s=0;
   const video=async()=>{for(const cl of clips){const n=span(cl),a=Math.max(s,t0),b=Math.min(s+n,t1);
     if(b>a){const first=Math.round((a-t0)*FPS),last=Math.min(frames,Math.round((b-t0)*FPS));
-      if(cl.kind==="image"){for(f=first;f<last;f++){paint(x,cl.img,cl.img.width,cl.img.height,cl.rot);if(textLayer&&(S.tall||f/FPS+t0<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);await vs.add(f/FPS,1/FPS);tell(f/frames)}}
+      if(cl.kind==="image"){for(f=first;f<last;f++){paint(x,cl.img,cl.img.width,cl.img.height,cl.rot);if(textLayer&&(S.tall||f/FPS+t0<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);drawCap(x,f/FPS+t0);await vs.add(f/FPS,1/FPS);tell(f/frames)}}
       else{const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(cl.file)});
         try{const vt=await input.getPrimaryVideoTrack(),k=Math.min(1,1920/Math.max(cl.w,cl.h)),sink=new MB.CanvasSink(vt,{width:Math.round(cl.w*k/2)*2,height:Math.round(cl.h*k/2)*2,fit:"fill",poolSize:3}),
           from=cl.a+(a-s)*cl.speed,to=Math.min(cl.b,cl.a+(b-s)*cl.speed)+.1,it=sink.canvases(Math.max(0,from-.5),to)[Symbol.asyncIterator]();let cur=null,next=(await it.next()).value||null;
           for(f=first;f<last;f++){const need=cl.a+((f/FPS+t0)-s)*cl.speed;while(next&&next.timestamp<=need+1e-3){cur=next;next=(await it.next()).value||null}const fr=cur||next;
-            paint(x,fr&&fr.canvas,fr?fr.canvas.width:0,fr?fr.canvas.height:0,cl.rot);if(textLayer&&(S.tall||f/FPS+t0<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);await vs.add(f/FPS,1/FPS);tell(f/frames)}
+            paint(x,fr&&fr.canvas,fr?fr.canvas.width:0,fr?fr.canvas.height:0,cl.rot);if(textLayer&&(S.tall||f/FPS+t0<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);drawCap(x,f/FPS+t0);await vs.add(f/FPS,1/FPS);tell(f/frames)}
           await it.return?.()}finally{try{input.dispose()}catch(e){}}}}
     s+=n}vs.close()};
   await Promise.all([video(),(async()=>{for(const b of slices(sound))await as.add(b);as.close()})()]);await out.finalize();return new Blob([t.buffer],{type:"video/mp4"})}
+
+/* ---- استخراج الكلام بمفتاح Gemini ---- */
+function wav16(buf){const o=new OfflineAudioContext(1,Math.max(1,Math.ceil(buf.duration*16000)),16000),s=o.createBufferSource();s.buffer=buf;s.connect(o.destination);s.start();return o.startRendering().then(b=>{const d=b.getChannelData(0),n=d.length,v=new DataView(new ArrayBuffer(44+n*2)),w=(p,t)=>[...t].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(d[i]));const g=peak>0?Math.min(8,.9/peak):1;for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*g))*32767,true);return {bytes:new Uint8Array(v.buffer),peak}})}
+const b64=u=>{let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+async function listen(){const key=(box.get("mukhtasar-key")||"").replace(/[^\x21-\x7e]/g,"");if(!key)throw {say:"ضع مفتاح Gemini أولًا في لسان «المختصر»"};
+  const T=total();if(T>540)throw {say:"الاستخراج يعمل على فيديو حتى 9 دقائق. قصّره أو قسّمه"};if(!clips.some(c=>c.kind==="video"&&!c.mute&&c.has))throw {say:"لا يوجد في الفيديو صوت مسموع. تأكد أن المقطع ليس «صامت»"};
+  $("capmsg").textContent="يجمع صوت الفيديو...";const {bytes,peak}=await wav16(await audio(0,T));if(peak<.003)throw {say:"صوت الفيديو خافت جدًا ولا يوجد كلام واضح"};
+  const G="https://generativelanguage.googleapis.com/v1beta/",H={"x-goog-api-key":key,"Content-Type":"application/json"},ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+  $("capmsg").textContent="يستمع للكلام...";const lr=await fetch(G+"models?pageSize=1000",{headers:{"x-goog-api-key":key}}).catch(()=>null);if(!lr)throw {say:"لم يصل الطلب إلى Google. تأكد من الإنترنت"};if(lr.status===400||lr.status===401||lr.status===403)throw {say:"Google رفضت المفتاح. صحّحه في «المختصر»"};
+  const M=((await lr.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).filter(n=>/^gemini-\d.*flash/.test(n)&&!/image|tts|live|robot|computer|preview|exp/.test(n)).sort((a,b)=>/lite/.test(a)-/lite/.test(b)||ver(b)-ver(a));
+  const prompt="Transcribe all speech in this audio exactly as spoken, in its original language and dialect. Do not translate, summarize or correct grammar. Return only a JSON array of caption segments: [{\"s\":start_seconds,\"e\":end_seconds,\"t\":\"text\"}]. Each segment at most 7 words and at most 4 seconds, in order, timestamps measured from the start of the audio with 0.1 second precision. If there is no speech, return [].";
+  const body=JSON.stringify({contents:[{parts:[{inline_data:{mime_type:"audio/wav",data:b64(bytes)}},{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}});let last=0;
+  for(const m of M.slice(0,3)){const r=await fetch(G+"models/"+m+":generateContent",{method:"POST",headers:H,body}).catch(()=>null);if(!r){last=0;continue}last=r.status;if(!r.ok)continue;
+    const d=await r.json(),txt=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");let L;try{L=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim())}catch(e){continue}
+    if(!Array.isArray(L))continue;return L.map(x=>({s:Math.max(0,+x.s||0),e:Math.min(T,+x.e||0),t:String(x.t||"").trim()})).filter(x=>x.t&&x.e>x.s).sort((a,b)=>a.s-b.s)}
+  throw {say:last===429?"وصلت حد الاستخدام المجاني من Google حاليًا. انتظر دقيقة وجرّب":"لم أقدر أستخرج الكلام الآن"+(last?" (رمز "+last+")":"")+". جرّب مرة ثانية"}}
+const lines=n=>n===1?"سطر واحد":n===2?"سطران":n<=10?n+" أسطر":n+" سطرًا";
+function showCaps(){const on=caps.length>0;$("capedit").hidden=!on;$("capsum").textContent="ترجمة مكتوبة للكلام"+(on?" ("+lines(caps.length)+")":"");$("capgo").textContent=on?"استخرج الكلام من جديد":"استخرج الكلام";
+  $("caplist").replaceChildren(...caps.map((c,i)=>{const w=el("div","cap"),t=el("textarea");t.value=c.t;t.setAttribute("aria-label","سطر "+(i+1));t.oninput=()=>{c.t=t.value;preview()};t.onfocus=()=>{$("scrub").value=Math.min(+$("scrub").max,c.s+capShift+.05).toFixed(2);preview()};
+    w.append(el("span",null,time(c.s)),t,btn("","✕",()=>{caps.splice(i,1);showCaps();preview()},"احذف هذا السطر"));return w}));
+  document.querySelectorAll("[data-csize]").forEach(b=>press(b,+b.dataset.csize===C.size));document.querySelectorAll("[data-cpos]").forEach(b=>press(b,b.dataset.cpos===C.pos));
+  if(on&&capSig&&capSig!==sig())$("capmsg").textContent="غيّرت المقاطع بعد الاستخراج، فقد يتأخر التوقيت. اضغط «استخرج الكلام من جديد»"}
+$("capgo").onclick=async()=>{const b=$("capgo");b.disabled=true;$("make").disabled=true;try{const L=await listen();caps=L;capSig=sig();capShift=0;capCache.clear();
+    $("capmsg").textContent=L.length?"تم: "+lines(L.length)+". راجع الكلمات تحت، وشغّل المعاينة بتحريك الوقت":"لم أسمع كلامًا في الفيديو";showCaps();preview()}
+  catch(e){$("capmsg").textContent=e&&e.say||"لم يكتمل: "+(e&&e.message||e)}finally{b.disabled=false;$("make").disabled=false}};
+document.querySelectorAll("[data-shift]").forEach(b=>b.onclick=()=>{capShift=Math.round((capShift+ +b.dataset.shift)*10)/10;$("capmsg").textContent=capShift?"الترجمة "+(capShift<0?"أبكر":"أبطأ")+" بـ "+Math.abs(capShift)+" ثانية":"";preview()});
+$("capzero").onclick=()=>{capShift=0;$("capmsg").textContent="";preview()};
+document.querySelectorAll("[data-csize]").forEach(b=>b.onclick=()=>{C.size=+b.dataset.csize;box.set("fidyo-cap",JSON.stringify(C));capCache.clear();showCaps();preview()});
+document.querySelectorAll("[data-cpos]").forEach(b=>b.onclick=()=>{C.pos=b.dataset.cpos;box.set("fidyo-cap",JSON.stringify(C));capCache.clear();showCaps();preview()});
+$("capoff").onclick=()=>{if(!confirm("تمسح الترجمة؟"))return;caps=[];capSig="";showCaps();preview()};
+showCaps();
 
 /* ---- التجهيز والنتيجة ---- */
 let outs=[];

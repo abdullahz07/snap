@@ -27,6 +27,8 @@ form{display:grid;grid-template-columns:1fr auto;gap:10px}
 #wave{display:block;width:100%;height:120px;border-radius:12px;background:rgba(0,0,0,.25);touch-action:none;cursor:pointer}
 label.r{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:15px}label.r output{min-width:52px;text-align:left;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--sun);height:30px}
+#fxbox{background:rgba(0,0,0,.18);border-radius:14px;padding:4px 12px}#fxbox[open]{padding-bottom:12px}#fxbox summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700}
+#fx{display:grid;gap:14px;margin-bottom:12px}.fxr b{display:block;font-size:16px}.fxr p{font-size:14px;opacity:.85;margin:2px 0 8px}.fxr .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.fxr .lv.five{grid-template-columns:repeat(5,1fr)}.fxr .lv button{font-size:14px;font-weight:500;min-height:42px;padding:4px 2px}
 .tog{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tog button{font-size:15px;font-weight:500;min-height:44px}
 #meter{height:14px;border-radius:7px;background:rgba(0,0,0,.3);overflow:hidden}#meter i{display:block;height:100%;width:0;background:var(--sun);transition:width .08s}
 #clock{font-size:44px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;line-height:1.2}
@@ -91,6 +93,9 @@ details ol{margin:4px 0 10px;padding-inline-start:20px;font-size:15px}
 <div class="two"><button type="button" class="white" id="play">▶︎ استمع</button><button type="button" id="trim">احذف الصمت من الطرفين</button></div>
 <label class="r">العلو<input type="range" id="vol" min="0" max="2" step="0.05" value="1"><output id="volv"></output></label>
 <div class="tog"><button type="button" id="fin" aria-pressed="false">ظهور تدريجي</button><button type="button" id="fout" aria-pressed="false">اختفاء تدريجي</button><button type="button" id="norm" aria-pressed="false">تقوية الصوت الضعيف</button><button type="button" id="full">الصوت كاملًا</button></div>
+<details id="fxbox"><summary id="fxsum">المؤثرات</summary><div id="fx">
+<p class="small">اختر مؤثرًا ودرجته، ثم اضغط «▶︎ استمع» فوق لتسمع الفرق. كل مؤثر مستقل، وتقدر تجمع أكثر من واحد.</p>
+</div><button type="button" id="fxoff">إزالة كل المؤثرات</button></details>
 <h3>ماذا تريد به؟</h3>
 <div class="two"><button type="button" class="sun" id="onvid">ركّبه على فيديو</button><button type="button" class="sun" id="onpic">اجعله فيديو بصورة</button><button type="button" id="keep">احفظ في أصواتي</button><button type="button" id="file">شارك أو احفظ كملف</button></div>
 <button type="button" id="again">اختر صوتًا آخر</button>
@@ -341,10 +346,23 @@ async function decode(blob){
   finally{try{input.dispose()}catch(e){}}}
 
 /* ---- الصوت الحالي وتعديله ---- */
-let cur=null;const E={a:0,b:0,vol:1,fin:false,fout:false,norm:false};
+let cur=null;const E={a:0,b:0,vol:1,fin:false,fout:false,norm:false,fx:{}};
+/* ---- المؤثرات: لكل مؤثر درجة من 0 (بدون) إلى 3 (قوي) ---- */
+const FX=[
+ ["clear","وضوح الصوت","يرفع وضوح الكلام ويجعله أقرب وأقوى، مثل صوت المذيع. مناسب لكل تسجيل بالجوال."],
+ ["noise","تقليل الضوضاء","يخفف صوت المكيف والهواء والخلفية في الفراغات بين الكلام."],
+ ["echo","الصدى","يكرر الصوت بعده بلحظة، مثل الكلام في وادٍ أو ممر."],
+ ["hall","القاعة","يضيف رنين المكان الكبير، مثل الكلام في قاعة أو مسجد."],
+ ["radio","الراديو","يجعل الصوت ضيقًا مثل الراديو القديم أو المكالمة الهاتفية."],
+ ["pitch","طبقة الصوت","تجعل الصوت أعمق (أغلظ) أو أرفع (أنعم) دون تغيير سرعة الكلام."]];
+const LV=["بدون","خفيف","متوسط","قوي"],PITCH=[[-4,"أعمق كثيرًا"],[-2,"أعمق"],[0,"طبيعي"],[2,"أرفع"],[4,"أرفع كثيرًا"]];
+function fxUI(){const F=$("fx");F.querySelectorAll(".fxr").forEach(x=>x.remove());
+  for(const [k,t,d] of FX){const w=el("div","fxr"),g=el("div","lv"+(k==="pitch"?" five":""));w.append(el("b",null,t),el("p",null,d),g);g.setAttribute("role","group");g.setAttribute("aria-label",t);
+    for(const [v,n] of k==="pitch"?PITCH:LV.map((n,i)=>[i,n])){const b=btn("",n,()=>{E.fx[k]=v;stopAll();fxUI();sync()});press(b,(E.fx[k]||0)===v);g.append(b)}F.append(w)}
+  const on=FX.filter(([k])=>E.fx[k]).map(([k,t])=>t);$("fxsum").textContent="المؤثرات"+(on.length?" ("+on.join("، ")+")":"");$("fxoff").hidden=!on.length}
 async function load(blob,info){stopAll();say("يقرأ الصوت...");
   try{const buf=await decode(blob);if(buf.duration>900)throw {say:"الصوت أطول من 15 دقيقة. قصّه أولًا ثم جرّب"};
-    cur={buf,blob,...info};Object.assign(E,{a:0,b:buf.duration,vol:1,fin:false,fout:false,norm:false});
+    cur={buf,blob,...info};Object.assign(E,{a:0,b:buf.duration,vol:1,fin:false,fout:false,norm:false,fx:{}});fxUI();
     $("nm").value=cur.name||"صوت";$("credit").hidden=!cur.credit;$("credit").textContent=cur.credit||"";
     for(const k of ["ta","tb"]){$(k).max=buf.duration.toFixed(1)}$("ta").value=0;$("tb").value=buf.duration.toFixed(1);
     show("ed");peaks=null;sync();say(info.from?info.from:"")}
@@ -375,9 +393,38 @@ $("wave").onpointerdown=e=>{if(!cur)return;const r=$("wave").getBoundingClientRe
 let clip=null;
 function gainOf(B,a,b){if(!E.norm)return 1;let m=0;const s=Math.floor(a*B.sampleRate),e=Math.floor(b*B.sampleRate);for(let c=0;c<B.numberOfChannels;c++){const d=B.getChannelData(c);for(let i=s;i<e;i+=2){const v=Math.abs(d[i]);if(v>m)m=v}}return m>0?Math.min(8,.95/m):1}
 const limiter=o=>{const k=o.createDynamicsCompressor();k.threshold.value=-1.5;k.knee.value=0;k.ratio.value=20;k.attack.value=.002;k.release.value=.12;k.connect(o.destination);return k};
-async function cut(){if(clip)return clip;const B=cur.buf,a=E.a,b=E.b,L=b-a,o=new OfflineAudioContext(2,Math.max(1,Math.round(L*SR)),SR),s=o.createBufferSource(),g=o.createGain(),k=E.vol*gainOf(B,a,b),fi=E.fin?Math.min(1.5,L/3):0,fo=E.fout?Math.min(2,L/3):0;
-  s.buffer=B;s.connect(g).connect(limiter(o));g.gain.setValueAtTime(fi?0:k,0);if(fi)g.gain.linearRampToValueAtTime(k,fi);if(fo){g.gain.setValueAtTime(k,L-fo);g.gain.linearRampToValueAtTime(0,L)}s.start(0,a,L);return clip=await o.startRendering()}
-$("play").onclick=async()=>{unlock();if(node){stopAll();return}const b=await cut();playBuf(b,0,()=>{$("play").textContent="▶︎ استمع"});$("play").textContent="■ إيقاف";drawWave()};
+// تقليل الضوضاء: يخفض الصوت في الفراغات التي تكون أهدأ من الكلام
+function gate(B,lv){const r=B.sampleRate,n=B.length,w=Math.round(r*.02),D=[...Array(B.numberOfChannels)].map((_,c)=>B.getChannelData(c)),env=new Float32Array(Math.ceil(n/w));
+  for(let j=0;j<env.length;j++){let e=0;for(const d of D)for(let i=j*w;i<Math.min(n,(j+1)*w);i+=2)e+=d[i]*d[i];env[j]=Math.sqrt(e/(w/2*D.length))}
+  const sorted=[...env].sort((x,y)=>x-y),floor=sorted[Math.floor(sorted.length*.1)]||0,th=floor*[0,2,3,4.5][lv]+1e-5,low=[1,.25,.12,.05][lv],G=new Float32Array(env.length);let g=1;
+  for(let j=0;j<env.length;j++){const t=env[j]>th?1:low;g=t>g?Math.min(t,g+.5):Math.max(t,g-.08);G[j]=g}
+  const out=new AudioBuffer({length:n,numberOfChannels:D.length,sampleRate:r});D.forEach((d,c)=>{const o=out.getChannelData(c);for(let i=0;i<n;i++){const j=i/w,a=Math.floor(j),f=j-a;o[i]=d[i]*(G[a]*(1-f)+(G[Math.min(a+1,G.length-1)]*f))}});return out}
+// طبقة الصوت: يمدّ الصوت بقطع متداخلة ثم يعيد سرعته، فتتغير الطبقة وتبقى السرعة
+function shift(B,semi){const q=Math.pow(2,semi/12),r=B.sampleRate,N=Math.round(r*.04),H=N>>2,n=B.length,M=Math.ceil(n*q)+N,win=new Float32Array(N).map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
+  const mono=new Float32Array(n);for(let c=0;c<B.numberOfChannels;c++){const d=B.getChannelData(c);for(let i=0;i<n;i++)mono[i]+=d[i]/B.numberOfChannels}
+  const offs=[];let prev=0;for(let s=0,k=0;s<M-N;s+=H,k++){let a=Math.round(s/q);if(k){const want=prev+H;let best=0,bv=-1e9;for(let t=-96;t<=96;t+=4){const p=a+t;if(p<0||p+N>=n)continue;let v=0;for(let i=0;i<512;i+=2)v+=mono[p+i]*mono[want+i]||0;if(v>bv){bv=v;best=t}}a+=best}a=Math.max(0,Math.min(n-N-1,a));offs.push(a);prev=a}
+  const out=new AudioBuffer({length:n,numberOfChannels:B.numberOfChannels,sampleRate:r});
+  for(let c=0;c<B.numberOfChannels;c++){const d=B.getChannelData(c),st=new Float32Array(M),ws=new Float32Array(M);offs.forEach((a,k)=>{const s=k*H;for(let i=0;i<N&&s+i<M;i++){st[s+i]+=d[a+i]*win[i];ws[s+i]+=win[i]}});
+    const o=out.getChannelData(c);for(let i=0;i<n;i++){const x=i*q,j=Math.floor(x),f=x-j,v0=ws[j]>1e-3?st[j]/ws[j]:0,v1=ws[j+1]>1e-3?st[j+1]/ws[j+1]:0;o[i]=v0*(1-f)+v1*f}}return out}
+function room(o,sec){const n=Math.round(sec*SR),b=o.createBuffer(2,n,SR);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}const v=o.createConvolver();v.buffer=b;return v}
+async function cut(){if(clip)return clip;let B=cur.buf,a=E.a,b=E.b;const X=E.fx,k=E.vol*gainOf(B,a,b);
+  if(X.noise||X.pitch){const s0=Math.floor(a*B.sampleRate),n=Math.max(1,Math.floor(b*B.sampleRate)-s0),seg=new AudioBuffer({length:n,numberOfChannels:B.numberOfChannels,sampleRate:B.sampleRate});
+    for(let c=0;c<B.numberOfChannels;c++)seg.copyToChannel(B.getChannelData(c).subarray(s0,s0+n),c);B=seg;if(X.noise)B=gate(B,X.noise);if(X.pitch)B=shift(B,X.pitch);a=0;b=B.duration}
+  const L=b-a,tail=Math.max(X.echo?[0,1.2,1.8,2.6][X.echo]:0,X.hall?[0,1.4,2.4,3.6][X.hall]:0),o=new OfflineAudioContext(2,Math.max(1,Math.round((L+tail)*SR)),SR),s=o.createBufferSource(),g=o.createGain(),fi=E.fin?Math.min(1.5,L/3):0,fo=E.fout?Math.min(2,L/3):0;
+  // السلسلة: العلو ← الوضوح ← الراديو ← الصدى والقاعة ← الحماية من التشبع
+  let at=g;const add=n=>{at.connect(n);at=n;return n};
+  if(X.noise){const h=add(o.createBiquadFilter());h.type="highpass";h.frequency.value=110}
+  if(X.clear){const h=add(o.createBiquadFilter());h.type="highpass";h.frequency.value=85;const p=add(o.createBiquadFilter());p.type="peaking";p.frequency.value=3200;p.Q.value=.9;p.gain.value=[0,3,5,7][X.clear];
+    const lo=add(o.createBiquadFilter());lo.type="lowshelf";lo.frequency.value=180;lo.gain.value=[0,1,2,3][X.clear];const cp=add(o.createDynamicsCompressor());cp.threshold.value=[0,-18,-24,-30][X.clear];cp.ratio.value=[1,2.5,3.5,5][X.clear];cp.attack.value=.005;cp.release.value=.15;
+    const mk=add(o.createGain());mk.gain.value=[1,1.25,1.5,1.8][X.clear]}
+  if(X.radio){const h=add(o.createBiquadFilter());h.type="highpass";h.frequency.value=[0,350,500,700][X.radio];const l=add(o.createBiquadFilter());l.type="lowpass";l.frequency.value=[0,3800,3200,2600][X.radio];
+    const ws=add(o.createWaveShaper()),c=new Float32Array(1024),d=[0,2,4,7][X.radio];for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(x*d)/Math.tanh(d)}ws.curve=c;const m=add(o.createGain());m.gain.value=1.6}
+  const out=o.createGain();at.connect(out);
+  if(X.echo){const dl=o.createDelay(2),fb=o.createGain(),wet=o.createGain();dl.delayTime.value=[0,.28,.36,.45][X.echo];fb.gain.value=[0,.25,.35,.45][X.echo];wet.gain.value=[0,.3,.4,.5][X.echo];at.connect(dl);dl.connect(fb).connect(dl);dl.connect(wet).connect(out)}
+  if(X.hall){const v=room(o,[0,1.2,2.2,3.4][X.hall]),wet=o.createGain();wet.gain.value=[0,.18,.28,.4][X.hall];at.connect(v);v.connect(wet).connect(out)}
+  s.buffer=B;s.connect(g);out.connect(limiter(o));g.gain.setValueAtTime(fi?0:k,0);if(fi)g.gain.linearRampToValueAtTime(k,fi);if(fo){g.gain.setValueAtTime(k,L-fo);g.gain.linearRampToValueAtTime(0,L)}s.start(0,a,L);return clip=await o.startRendering()}
+$("fxoff").onclick=()=>{E.fx={};stopAll();fxUI();sync()};
+$("play").onclick=async()=>{unlock();if(node){stopAll();return}$("play").textContent="يجهز...";const b=await cut();playBuf(b,0,()=>{$("play").textContent="▶︎ استمع"});$("play").textContent="■ إيقاف";drawWave()};
 // قص الصمت: أول وآخر موضع يعلو فيه الصوت عن 3% من أعلاه
 $("trim").onclick=()=>{const B=cur.buf,D=[...Array(B.numberOfChannels)].map((_,i)=>B.getChannelData(i)),r=B.sampleRate,w=Math.round(r*.02);let top=0;for(const d of D)for(let i=0;i<d.length;i+=4)top=Math.max(top,Math.abs(d[i]));
   const loud=i=>D.some(d=>{for(let k=i;k<Math.min(d.length,i+w);k+=2)if(Math.abs(d[k])>top*.03)return true;return false});let s=0,e=B.length-w;while(s<e&&!loud(s))s+=w;while(e>s&&!loud(e))e-=w;

@@ -52,6 +52,7 @@ details{background:var(--deep);border-radius:16px;padding:4px 12px}details[open]
 <p class="small">رجال</p><div class="chips" id="men" role="group" aria-label="أصوات رجال"></div>
 <p class="small">نساء</p><div class="chips" id="women" role="group" aria-label="أصوات نساء"></div>
 <button type="button" id="sample">▶ اسمع عينة من هذا الصوت</button>
+<p class="small" id="smsg" role="status" aria-live="polite"></p>
 </section>
 
 <section class="card">
@@ -247,7 +248,7 @@ addEventListener("storage",e=>{if(e.key==="mukhtasar-key")showKey()});
 
 /* ---- Google ---- */
 const API="https://generativelanguage.googleapis.com/v1beta/";
-async function call(path,body){const key=getKey();if(!key){$("keybox").open=true;$("keybox").scrollIntoView({block:"center"});throw fail("ضع مفتاح Gemini أولًا")}
+async function call(path,body){const key=getKey();if(!key){$("keybox").open=true;$("keybox").scrollIntoView({block:"center"});alert("ضع مفتاح Gemini أولًا في أعلى الصفحة، نفس مفتاح «المختصر»");throw fail("ضع مفتاح Gemini أولًا")}
   for(let i=0;i<2;i++){const t=new AbortController(),id=setTimeout(()=>t.abort(),120000);
     try{const q=await fetch(API+path,{method:body?"POST":"GET",headers:Object.assign({"x-goog-api-key":key},body?{"Content-Type":"application/json"}:{}),body:body&&JSON.stringify(body),signal:t.signal});
       const d=await q.json().catch(()=>({}));return {ok:q.ok,status:q.status,d,msg:String(d.error&&d.error.message||"")}}
@@ -309,19 +310,21 @@ const sdb=()=>new Promise((ok,no)=>{const r=indexedDB.open("studio-sounds",1);r.
 
 /* ---- التشغيل ---- */
 let made=null,file=null,url="";const bar=p=>{$("bar").hidden=p==null;$("bar").firstChild.style.width=Math.round((p||0)*100)+"%"};
-async function busy(b,f){const old=b.textContent;b.disabled=true;$("go").disabled=$("sample").disabled=true;let wake;try{wake=await navigator.wakeLock.request("screen")}catch(e){}
-  try{await f()}catch(e){say(e&&e.say||"لم يكتمل: "+(e&&e.message||e))}finally{b.disabled=false;b.textContent=old;$("go").disabled=$("sample").disabled=false;bar(null);if(wake)wake.release().catch(()=>{})}}
+async function busy(b,f,out="msg"){const old=b.textContent;b.disabled=true;$("go").disabled=$("sample").disabled=true;let wake;try{wake=await navigator.wakeLock.request("screen")}catch(e){}
+  try{await f()}catch(e){$(out).textContent=e&&e.say||"لم يكتمل: "+(e&&e.message||e)}finally{b.disabled=false;b.textContent=old;$("go").disabled=$("sample").disabled=false;bar(null);if(wake)wake.release().catch(()=>{})}}
 const samples=new Map();
-$("sample").onclick=()=>busy($("sample"),async()=>{const first=($("tx").value.trim().match(/^[^.!؟?\n]{8,160}[.!؟?]?/)||[])[0]||"السلام عليكم، هذا صوتي في قراءة موضوعاتك.",k=S.voice+"|"+style()+"|"+first;
+const needKey=()=>{if(getKey())return false;$("keybox").open=true;$("keybox").scrollIntoView({block:"center"});alert("ضع مفتاح Gemini أولًا في أعلى الصفحة، نفس مفتاح «المختصر»");return true};
+let ctx=null;const earNow=()=>{try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume();const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(ctx.destination);s.start()}catch(e){}return ctx};
+$("sample").onclick=()=>{if(needKey())return;const A=earNow();$("smsg").textContent="";busy($("sample"),async()=>{const first=($("tx").value.trim().match(/^[^.!؟?\n]{8,160}[.!؟?]?/)||[])[0]||"السلام عليكم، هذا صوتي في قراءة موضوعاتك.",k=S.voice+"|"+style()+"|"+first;
   $("sample").textContent="يجهز العينة...";let b=samples.get(k);if(!b){b=await speak(first,S.voice);samples.set(k,b)}
-  const A=new (window.AudioContext||window.webkitAudioContext)(),s=A.createBufferSource();s.buffer=b;s.connect(A.destination);s.start();s.onended=()=>A.close();say("هذا صوت "+S.voice)});
-$("go").onclick=()=>busy($("go"),async()=>{const t=$("tx").value.trim();if(!t){say("اكتب النص أولًا");$("tx").focus();return}
+  if(A.state!=="running")await A.resume().catch(()=>{});const s=A.createBufferSource();s.buffer=b;s.connect(A.destination);s.start();$("smsg").textContent="هذا صوت "+S.voice+". إذا لم تسمع شيئًا، تأكد أن زر الصامت في جانب الجوال مغلق";},"smsg")};
+$("go").onclick=()=>{if($("tx").value.trim()&&needKey())return;earNow();busy($("go"),async()=>{const t=$("tx").value.trim();if(!t){say("اكتب النص أولًا");$("tx").focus();return}
   const parts=pieces(t);say("");$("done").hidden=true;const t0=performance.now();
   made=await render(parts,(i,m)=>{$("go").textContent=m;bar(i/parts.length)});bar(1);$("go").textContent="يجهز الملف...";
   try{file=await m4a(made)}catch(e){file=wav(made)}
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file);$("ear").src=url;
   $("nm").value=t.split(/\s+/).slice(0,5).join(" ").replace(/[.،,:؛!؟?]+$/,"");$("dmsg").textContent="";$("keep").disabled=false;$("keep").textContent="احفظ في أصواتي";
-  $("done").hidden=false;say("جاهز: "+Math.round(made.duration)+" ثانية، خلال "+Math.round((performance.now()-t0)/1000)+" ثانية");$("done").scrollIntoView({behavior:"smooth",block:"start"})});
+  $("done").hidden=false;say("جاهز: "+Math.round(made.duration)+" ثانية، خلال "+Math.round((performance.now()-t0)/1000)+" ثانية");$("done").scrollIntoView({behavior:"smooth",block:"start"})})};
 $("keep").onclick=async()=>{if(!file)return;const b=$("keep");b.disabled=true;b.textContent="يحفظ...";
   try{const data=await file.arrayBuffer(),d=await sdb();
     await new Promise((ok,no)=>{const t=d.transaction("sounds","readwrite");t.objectStore("sounds").add({name:$("nm").value.trim()||"قراءة",dur:made.duration,mime:file.type,data,at:Date.now(),by:"صوت "+S.voice,lic:"",credit:""});t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});

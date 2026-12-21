@@ -98,6 +98,7 @@ details ol{margin:4px 0 10px;padding-inline-start:20px;font-size:15px}
 </div><button type="button" id="fxoff">إزالة كل المؤثرات</button></details>
 <h3>ماذا تريد به؟</h3>
 <div class="two"><button type="button" class="sun" id="onvid">ركّبه على فيديو</button><button type="button" class="sun" id="onpic">اجعله فيديو بصورة</button><button type="button" id="keep">احفظ في أصواتي</button><button type="button" id="file">شارك أو احفظ كملف</button></div>
+<div class="two"><button type="button" id="redo" hidden>🎙 أعد التسجيل</button><button type="button" id="del">🗑 احذف هذا الصوت</button></div>
 <button type="button" id="again">اختر صوتًا آخر</button>
 </div>
 
@@ -365,7 +366,7 @@ async function load(blob,info){stopAll();say("يقرأ الصوت...");
     cur={buf,blob,...info};Object.assign(E,{a:0,b:buf.duration,vol:1,fin:false,fout:false,norm:false,fx:{}});fxUI();
     $("nm").value=cur.name||"صوت";$("credit").hidden=!cur.credit;$("credit").textContent=cur.credit||"";
     for(const k of ["ta","tb"]){$(k).max=buf.duration.toFixed(1)}$("ta").value=0;$("tb").value=buf.duration.toFixed(1);
-    show("ed");peaks=null;sync();say(info.from?info.from:"")}
+    show("ed");peaks=null;sync();$("redo").hidden=!cur.rec;$("del").textContent=cur.id?"🗑 احذفه من أصواتي":"🗑 احذف هذا الصوت";say(info.from?info.from:"")}
   catch(e){say(oops(e));show("start")}}
 function sync(){E.a=Math.min(+$("ta").value,cur.buf.duration-.2);E.b=Math.max(+$("tb").value,E.a+.2);E.vol=+$("vol").value;
   $("tav").textContent=time(E.a);$("tbv").textContent=time(E.b);$("volv").textContent=Math.round(E.vol*100)+"%";
@@ -467,6 +468,10 @@ $("mine").onclick=()=>view("lib");
 // مكتبة الباحث تُفتح من التطبيق نفسه، فالزر يظهر فقط داخل التطبيق
 try{if(parent!==window&&typeof parent.media==="function"){$("lib0").hidden=false;$("lib0").onclick=()=>parent.media($("pick"))}}catch(e){}
 $("again").onclick=()=>{stopAll();show("start");say("")};
+// الحذف: يتخلص من الصوت المفتوح، وإذا كان من أصواتي يحذفه منها أيضًا
+$("del").onclick=async()=>{if(!cur)return;if(!confirm(cur.id?"تحذف «"+$("nm").value+"» من أصواتي؟ لا يمكن استرجاعه":"تحذف هذا الصوت؟"))return;stopAll();
+  if(cur.id)try{await sounds("readwrite",x=>x.delete(cur.id));list()}catch(e){}cur=null;clip=null;show("start");say("حُذف الصوت")};
+$("redo").onclick=()=>{if(!confirm("تحذف هذا التسجيل وتسجّل من جديد؟"))return;stopAll();cur=null;clip=null;$("rec").click()};
 
 // التسجيل بالمايك
 let rec=null,recStream=null,recT=0,recTick=0,recDrop=false;
@@ -476,7 +481,7 @@ $("rec").onclick=async()=>{const a=unlock();say("");
   catch(e){say(e.name==="NotAllowedError"?"لم يُسمح باستخدام المايك. من الإعدادات ← سفاري ← المايكروفون اختر «اسأل» أو «سماح»، ثم جرّب":"تعذر تشغيل المايك");return}
   const type=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t))||"",chunks=[];rec=new MediaRecorder(recStream,type?{mimeType:type}:{});recDrop=false;
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{clearInterval(recTick);recStream.getTracks().forEach(t=>t.stop());if(recDrop){show("start");return}const d=new Date();load(new Blob(chunks,{type:rec.mimeType||type||"audio/mp4"}),{name:"تسجيل "+d.toLocaleTimeString("ar",{hour:"numeric",minute:"2-digit"}),from:"اضغط «احذف الصمت من الطرفين» لتنظيف بداية التسجيل ونهايته"})};
+  rec.onstop=()=>{clearInterval(recTick);recStream.getTracks().forEach(t=>t.stop());if(recDrop){show("start");return}const d=new Date();load(new Blob(chunks,{type:rec.mimeType||type||"audio/mp4"}),{name:"تسجيل "+d.toLocaleTimeString("ar",{hour:"numeric",minute:"2-digit"}),from:"اضغط «احذف الصمت من الطرفين» لتنظيف بداية التسجيل ونهايته",rec:true})};
   const an=a.createAnalyser();an.fftSize=512;a.createMediaStreamSource(recStream).connect(an);const lv=new Float32Array(an.fftSize);
   rec.start(250);recT=Date.now();show("recbox");$("clock").textContent="0:00";
   recTick=setInterval(()=>{const s=(Date.now()-recT)/1000;$("clock").textContent=time(Math.floor(s));an.getFloatTimeDomainData(lv);let m=0;for(const v of lv)m=Math.max(m,Math.abs(v));$("meter").firstElementChild.style.width=Math.min(100,Math.sqrt(m)*130)+"%";if(s>=300&&rec.state==="recording")rec.stop()},100)};
@@ -525,7 +530,7 @@ async function list(){let L=[];try{L=(await sounds("readonly",s=>s.getAll())).re
   $("sounds").replaceChildren(...L.map(m=>{const w=el("div"),r=el("div","row"),t=el("div","t",m.name),file=()=>new File([m.data],safe(m.name)+(/wav/.test(m.mime)?".wav":".m4a"),{type:m.mime}),
     p=btn("pl","▶︎",()=>{const a=$("ear");if(p.textContent==="■"){stopAll();return}stopAll();a.src=URL.createObjectURL(file());a.play().catch(()=>{});p.textContent="■";a.onended=()=>p.textContent="▶︎"}),A=el("div","acts");
     ears.add(p);t.append(el("small",null,time(m.dur)+(m.by?"، "+m.by:"")));
-    A.append(btn("sun","استخدم",()=>{view("make");load(file(),{name:m.name,by:m.by,lic:m.lic,credit:m.credit})}),btn("","مشاركة",async()=>{const f=file();try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else alert("هذا المتصفح لا يدعم المشاركة")}catch(e){}}),
+    A.append(btn("sun","استخدم",()=>{view("make");load(file(),{name:m.name,by:m.by,lic:m.lic,credit:m.credit,id:m.id})}),btn("","مشاركة",async()=>{const f=file();try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else alert("هذا المتصفح لا يدعم المشاركة")}catch(e){}}),
       btn("","حذف",async()=>{if(!confirm("تحذف «"+m.name+"» من أصواتك؟"))return;await sounds("readwrite",s=>s.delete(m.id));list()}));
     r.append(p,t,A);w.append(r);return w}))}
 $("keep").onclick=()=>busy($("keep"),"يحفظ...",async tell=>{try{const b=await cut();let f;try{f=await m4a(b,p=>tell(Math.round(p*100)+"%"))}catch(e){f=wav(b)}

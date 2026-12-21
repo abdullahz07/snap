@@ -18,7 +18,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(-
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .four button,.three button{font-size:14px;font-weight:500;min-height:40px;padding:6px 4px}
 .file{display:grid;place-items:center;position:relative;text-align:center;border-radius:12px;padding:9px 10px;font-weight:700;background:rgba(255,255,255,.16);min-height:64px;line-height:1.35}.file input{position:absolute;inset:0;opacity:0;width:100%}.file:focus-within{outline:3px solid var(--sun);outline-offset:2px}
-.file small,#lib0 small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.file small,#lib0 small,#mysnd small{display:block;font-weight:400;font-size:13px;opacity:.85}
 .card{background:var(--deep);border-radius:16px;padding:12px;display:grid;gap:10px}
 .clip{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:start}.clip>img{width:76px;height:112px;object-fit:cover;border-radius:10px;background:#000}
 .clip .hd{display:flex;justify-content:space-between;gap:8px;align-items:center}.clip .nm{font-weight:700;overflow-wrap:anywhere;line-height:1.4}.clip .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--sun);color:var(--ink);font-weight:800;display:grid;place-items:center}
@@ -66,6 +66,20 @@ video{display:block;width:100%;max-height:60dvh;border-radius:12px;background:#0
 <div class="two" role="group" aria-label="مدة ظهور النص"><button type="button" data-tall="1">طوال الفيديو</button><button type="button" data-tall="0">أول 4 ثوانٍ</button></div>
 </div></details>
 
+<details id="sndbox" hidden><summary id="sndsum">صوت إضافي</summary><div>
+<p class="small">ضع صوتًا على الفيديو: تعليقك، أو موسيقى، أو قراءة من «اقرأ».</p>
+<div class="two"><label class="file">من جوالك<small>صوت، أو فيديو يُؤخذ صوته</small><input type="file" id="snd" data-lib="1" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac"></label><button type="button" id="mysnd">من أصواتي<small>ما حفظته في لسان الصوت</small></button></div>
+<div id="sndon" hidden>
+<div class="clip"><div></div><div><p class="nm" id="sndname" style="font-weight:700"></p></div></div>
+<div class="two"><button type="button" id="sndplay">▶︎ استمع</button><button type="button" id="sndx">إزالة الصوت</button></div>
+<div class="two" role="group" aria-label="صوت المقاطع"><button type="button" data-xmix="1">ادمجه مع صوت المقاطع</button><button type="button" data-xmix="0">بدل صوت المقاطع</button></div>
+<label class="r">الصوت الجديد<input type="range" id="xvol" min="0" max="150" step="5"><output id="xvolv"></output></label>
+<label class="r" id="cvolrow">صوت المقاطع<input type="range" id="cvol" min="0" max="150" step="5"><output id="cvolv"></output></label>
+<label class="r">يبدأ عند<input type="range" id="xat" min="0" step="0.5" value="0"><output id="xatv"></output></label>
+<div id="shortrow"><p class="small" id="shorttip"></p><button type="button" id="xloop" aria-pressed="false">كرّر الصوت حتى ينتهي الفيديو</button></div>
+<div id="longrow"><p class="small" id="longtip"></p><div class="three" role="group" aria-label="إذا كان الصوت أطول"><button type="button" data-ext="off">اقطع الصوت</button><button type="button" data-ext="loop">كرّر الفيديو</button><button type="button" data-ext="freeze">ثبّت آخر لقطة</button></div></div>
+</div></div></details>
+<dialog id="sndlist" aria-label="أصواتي" style="border:0;border-radius:16px;background:#22302c;color:#fff;width:min(92vw,460px);padding:14px"><div id="sndrows" style="display:grid;gap:8px;margin-bottom:10px;max-height:60vh;overflow:auto"></div><button type="button" id="sndclose">رجوع</button></dialog>
 <details id="capbox" hidden><summary id="capsum">ترجمة مكتوبة للكلام</summary><div>
 <p class="small">يستمع لكلام الفيديو ويكتبه على الشاشة في وقته، لمن يشاهد بلا صوت. يستخدم مفتاح Gemini الذي في «المختصر».</p>
 <button type="button" class="sun" id="capgo">استخرج الكلام</button>
@@ -278,6 +292,11 @@ const keep=()=>box.set("fidyo",JSON.stringify({...S,text:""}));
 /* ---- المقاطع ---- */
 let clips=[],uid=0;const open=new Map();   // لكل مقطع: ملفه ومقطع الصورة المفتوح للمعاينة
 const span=c=>c.kind==="image"?c.b-c.a:(c.b-c.a)/c.speed,total=()=>clips.reduce((t,c)=>t+span(c),0);
+// الصوت الإضافي، وطول الفيديو بعد إطالته على قدر الصوت
+let X=null;const XS={vol:100,cvol:100,mix:true,at:0,loop:false,ext:"loop"};
+const xEnd=()=>X?XS.at+X.buf.duration:0,full=()=>{const T=total();return X&&XS.ext!=="off"&&!XS.loop&&xEnd()>T?Math.min(600,xEnd()):T};
+// أي لحظة من المقاطع تظهر في الوقت u من الفيديو النهائي
+const baseOf=u=>{const T=total();if(u<T)return u;return XS.ext==="loop"?u%T:Math.max(0,T-.04)};
 async function addFiles(F){const bad=[];for(const f of F){try{const c=await probe(f);clips.push(c)}catch(e){bad.push(f.name||"ملف")}}
   if(bad.length)say(bad.length===1?"تعذر فتح «"+bad[0]+"». اختر مقطعًا أو صورة":"تعذر فتح "+bad.length+" ملفات");else say("");render();shown=-1;preview()}
 async function probe(f){const id=++uid,V=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name);
@@ -308,8 +327,8 @@ function render(){const L=$("list");L.replaceChildren();
       btn("","✕",()=>{clips.splice(i,1);const o=open.get(c.id);if(o){try{o.input.dispose()}catch(e){}open.delete(c.id)}render();shown=-1;preview()},"احذف هذا المقطع"));
     if(!c.has||c.kind==="image")tools.children[1].disabled=true;if(!i)tools.children[2].disabled=true;x.append(tools);
     d.append(g,r,x);L.append(d)});
-  const on=!!clips.length;for(const k of ["look","txt","go","capbox"])$(k).hidden=!on;$("done").hidden=true;sums()}
-function sums(){const T=total();if(typeof caps!=="undefined"&&caps.length&&capSig&&capSig!==sig())$("capmsg").textContent="غيّرت المقاطع بعد الاستخراج، فقد يتأخر التوقيت. اضغط «استخرج الكلام من جديد»";$("scrub").max=Math.max(.05,T).toFixed(2);if(+$("scrub").value>T)$("scrub").value=0;$("total").textContent="طول الفيديو "+time(T)+(T>60?". سناب ينشر المقطع الطويل أجزاءً، أو قسّمه هنا":"");
+  const on=!!clips.length;for(const k of ["look","txt","go","capbox","sndbox"])$(k).hidden=!on;$("done").hidden=true;sums()}
+function sums(){const T=full();if(typeof sndUI==="function")sndUI();if(typeof caps!=="undefined"&&caps.length&&capSig&&capSig!==sig())$("capmsg").textContent="غيّرت المقاطع بعد الاستخراج، فقد يتأخر التوقيت. اضغط «استخرج الكلام من جديد»";$("scrub").max=Math.max(.05,T).toFixed(2);if(+$("scrub").value>T)$("scrub").value=0;$("total").textContent="طول الفيديو "+time(T)+(T>total()+.05?" (الأصل "+time(total())+"، مُطال على قدر الصوت)":"")+(T>60?". سناب ينشر المقطع الطويل أجزاءً، أو قسّمه هنا":"");
   $("split").hidden=T<=60;press($("seal"),S.seal);$("seal").textContent=S.seal?"✓ مع ختمك":"بلا ختم، اضغط لإضافة ختمك";press($("split"),S.split);$("scv").textContent=time(+$("scrub").value);
   document.querySelectorAll("[data-fit]").forEach(b=>press(b,b.dataset.fit===S.fit));document.querySelectorAll("[data-pos]").forEach(b=>press(b,b.dataset.pos===S.pos));document.querySelectorAll("[data-size]").forEach(b=>press(b,+b.dataset.size===S.size));
   document.querySelectorAll("[data-ink]").forEach(b=>press(b,b.dataset.ink===S.ink));press($("tbox"),S.box);document.querySelectorAll("[data-tall]").forEach(b=>press(b,(b.dataset.tall==="1")===S.tall))}
@@ -347,9 +366,9 @@ function at(T){let s=0;for(const c of clips){const n=span(c);if(T<s+n||c===clips
 // المعاينة: لقطة واحدة عند الوقت المختار
 let shown=-1,pv=0;
 async function preview(changed,k){const id=++pv;if(changed&&changed.kind==="video"&&(k==="a"||k==="b")){let s=0;for(const c of clips){if(c===changed)break;s+=span(c)}$("scrub").value=Math.min(+$("scrub").max,s+(k==="b"?span(changed)-.05:0)).toFixed(2)}
-  await new Promise(r=>setTimeout(r,60));if(id!==pv)return;const T=+$("scrub").value,p=at(T),v=$("view"),x=v.getContext("2d");$("scv").textContent=time(T);if(!p){x.fillStyle="#000";x.fillRect(0,0,v.width,v.height);return}
+  await new Promise(r=>setTimeout(r,60));if(id!==pv)return;const T=+$("scrub").value,p=at(baseOf(T)),v=$("view"),x=v.getContext("2d");$("scv").textContent=time(T);if(!p){x.fillStyle="#000";x.fillRect(0,0,v.width,v.height);return}
   let src=null,sw=0,sh=0;if(p.c.kind==="image"){src=p.c.img;sw=src.width;sh=src.height}else{const o=open.get(p.c.id);const f=o&&await o.sink.getCanvas(p.t).catch(()=>null);if(id!==pv)return;if(f){src=f.canvas;sw=src.width;sh=src.height}}
-  if(S.seal&&!sealLayer){sealLayer=await SEAL.layer(W,H).catch(()=>null);textLayer=null}if(!S.seal)sealLayer=null;if(textLayer===null&&S.text.trim())await makeText();if(id!==pv)return;paint(x,src,sw,sh,p.c.rot,v.width/W);if(textLayer&&(S.tall||T<4))x.drawImage(textLayer,0,0,v.width,v.height);if(S.seal&&sealLayer)x.drawImage(sealLayer,0,0,v.width,v.height);drawCap(x,T,v.width/W)}
+  if(S.seal&&!sealLayer){sealLayer=await SEAL.layer(W,H).catch(()=>null);textLayer=null}if(!S.seal)sealLayer=null;if(textLayer===null&&S.text.trim())await makeText();if(id!==pv)return;paint(x,src,sw,sh,p.c.rot,v.width/W);if(textLayer&&(S.tall||T<4))x.drawImage(textLayer,0,0,v.width,v.height);if(S.seal&&sealLayer)x.drawImage(sealLayer,0,0,v.width,v.height);drawCap(x,baseOf(T),v.width/W)}
 $("scrub").oninput=()=>preview();
 document.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{S.fit=b.dataset.fit;keep();sums();preview()});
 const retext=()=>{keep();sums();makeText().then(()=>preview())};
@@ -376,25 +395,71 @@ async function audio(t0,t1){const o=new OfflineAudioContext(2,Math.max(1,Math.ro
   for(const c of clips){const n=span(c),a=Math.max(s,t0),b=Math.min(s+n,t1);if(c.kind==="video"&&!c.mute&&b>a){const buf=await soundOf(c);if(buf){const src=o.createBufferSource(),g=o.createGain();src.buffer=buf;src.playbackRate.value=c.speed;src.connect(g).connect(o.destination);
     const w=a-t0,L=b-a,f=Math.min(.03,L/4);g.gain.setValueAtTime(0,w);g.gain.linearRampToValueAtTime(1,w+f);g.gain.setValueAtTime(1,w+L-f);g.gain.linearRampToValueAtTime(0,w+L);src.start(w,c.a+(a-s)*c.speed,L*c.speed)}}s+=n}
   return o.startRendering()}
+async function mixed(t0,t1){const T=total(),L=Math.max(1,Math.round((t1-t0)*SR)),o=new OfflineAudioContext(2,L,SR),clipOn=!X||XS.mix;
+  if(clipOn){const base=await audio(0,T),g=o.createGain();g.gain.value=X?XS.cvol/100:1;g.connect(o.destination);
+    const reps=X&&XS.ext==="loop"&&full()>T?Math.ceil(full()/T):1;for(let k=0;k<reps;k++){const at=k*T-t0;if(at+T<=0||at>=t1-t0)continue;const s=o.createBufferSource();s.buffer=base;s.connect(g);at>=0?s.start(at):s.start(0,-at)}}
+  if(X){const s=o.createBufferSource(),g=o.createGain(),f=Math.min(.6,(full())/8),end=full();s.buffer=X.buf;s.loop=XS.loop;g.gain.setValueAtTime(XS.vol/100,0);
+    // تلاشٍ قصير في نهاية الفيديو حتى لا ينقطع الصوت فجأة
+    if(end-t0<=t1-t0+.01){g.gain.setValueAtTime(XS.vol/100,Math.max(0,end-t0-f));g.gain.linearRampToValueAtTime(0,end-t0)}
+    s.connect(g).connect(o.destination);const at=XS.at-t0;if(XS.loop){const off=at>=0?0:(-at)%X.buf.duration;s.start(Math.max(0,at),off)}else if(at>=0)s.start(at);else if(-at<X.buf.duration)s.start(0,-at)}
+  return o.startRendering()}
 function slices(buf){const L=[];for(let p=0;p<buf.length;p+=SR){const n=Math.min(SR,buf.length-p),b=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:SR});for(let c=0;c<2;c++)b.copyToChannel(buf.getChannelData(c).subarray(p,p+n),c);L.push(b)}return L}
 
 // يجهز الجزء من t0 إلى t1 كفيديو 1080×1920
 async function film(t0,t1,tell){await aac();sealLayer=S.seal?await SEAL.layer(W,H):null;await makeText();const codec=await MB.getFirstEncodableVideoCodec(["avc","vp9","vp8"],{width:W,height:H,bitrate:6e6});if(!codec)throw {say:"هذا الجهاز لا يقدر ينتج فيديو"};
   const c=el("canvas");c.width=W;c.height=H;const x=c.getContext("2d",{alpha:false}),t=new MB.BufferTarget(),out=new MB.Output({format:new MB.Mp4OutputFormat({fastStart:"in-memory"}),target:t}),
     vs=new MB.CanvasSource(c,{codec,bitrate:6e6,keyFrameInterval:2}),as=new MB.AudioBufferSource({codec:"aac",bitrate:16e4});
-  out.addVideoTrack(vs,{frameRate:FPS});out.addAudioTrack(as);const sound=await audio(t0,t1);await out.start();
-  const frames=Math.max(1,Math.round((t1-t0)*FPS));let f=0,s=0;
-  const video=async()=>{for(const cl of clips){const n=span(cl),a=Math.max(s,t0),b=Math.min(s+n,t1);
-    if(b>a){const first=Math.round((a-t0)*FPS),last=Math.min(frames,Math.round((b-t0)*FPS));
-      if(cl.kind==="image"){for(f=first;f<last;f++){paint(x,cl.img,cl.img.width,cl.img.height,cl.rot);if(textLayer&&(S.tall||f/FPS+t0<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);drawCap(x,f/FPS+t0);await vs.add(f/FPS,1/FPS);tell(f/frames)}}
+  out.addVideoTrack(vs,{frameRate:FPS});out.addAudioTrack(as);const sound=await mixed(t0,t1);await out.start();
+  const frames=Math.max(1,Math.round((t1-t0)*FPS)),T=total(),END=full();let f=0;
+  // يرسم مقطعًا من المقاطع [b0,b1) في الفيديو النهائي مزاحًا بـ off
+  const pass=async(b0,b1,off)=>{let s=0;for(const cl of clips){const n=span(cl),a=Math.max(s,b0),b=Math.min(s+n,b1);
+    if(b>a){const first=Math.max(0,Math.round((a+off-t0)*FPS)),last=Math.min(frames,Math.round((b+off-t0)*FPS));
+      if(cl.kind==="image"){for(f=first;f<last;f++){paint(x,cl.img,cl.img.width,cl.img.height,cl.rot);over(f);await vs.add(f/FPS,1/FPS);tell(f/frames)}}
       else{const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(cl.file)});
         try{const vt=await input.getPrimaryVideoTrack(),k=Math.min(1,1920/Math.max(cl.w,cl.h)),sink=new MB.CanvasSink(vt,{width:Math.round(cl.w*k/2)*2,height:Math.round(cl.h*k/2)*2,fit:"fill",poolSize:3}),
           from=cl.a+(a-s)*cl.speed,to=Math.min(cl.b,cl.a+(b-s)*cl.speed)+.1,it=sink.canvases(Math.max(0,from-.5),to)[Symbol.asyncIterator]();let cur=null,next=(await it.next()).value||null;
-          for(f=first;f<last;f++){const need=cl.a+((f/FPS+t0)-s)*cl.speed;while(next&&next.timestamp<=need+1e-3){cur=next;next=(await it.next()).value||null}const fr=cur||next;
-            paint(x,fr&&fr.canvas,fr?fr.canvas.width:0,fr?fr.canvas.height:0,cl.rot);if(textLayer&&(S.tall||f/FPS+t0<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);drawCap(x,f/FPS+t0);await vs.add(f/FPS,1/FPS);tell(f/frames)}
+          for(f=first;f<last;f++){const need=cl.a+((f/FPS+t0-off)-s)*cl.speed;while(next&&next.timestamp<=need+1e-3){cur=next;next=(await it.next()).value||null}const fr=cur||next;
+            paint(x,fr&&fr.canvas,fr?fr.canvas.width:0,fr?fr.canvas.height:0,cl.rot);if(cl===clips[clips.length-1])keepLast(fr&&fr.canvas,cl);over(f,off);await vs.add(f/FPS,1/FPS);tell(f/frames)}
           await it.return?.()}finally{try{input.dispose()}catch(e){}}}}
-    s+=n}vs.close()};
+    s+=n}};
+  const over=(f,off=0)=>{const u=f/FPS+t0;if(textLayer&&(S.tall||u<4))x.drawImage(textLayer,0,0);if(sealLayer)x.drawImage(sealLayer,0,0);drawCap(x,u-off)};
+  // آخر لقطة تُحفظ صغيرة لتثبيتها إذا طال الصوت
+  let lastImg=null,lastClip=null;const keepLast=(cv,cl)=>{if(!cv||XS.ext!=="freeze"||!X)return;if(!lastImg){lastImg=el("canvas");lastImg.width=cv.width;lastImg.height=cv.height}lastImg.getContext("2d").drawImage(cv,0,0);lastClip=cl};
+  const video=async()=>{
+    if(END<=T+.001||XS.ext!=="loop")await pass(Math.max(0,t0),Math.min(T,t1),0);
+    else for(let k=Math.floor(t0/T);k*T<t1;k++)await pass(Math.max(0,t0-k*T),Math.min(T,t1-k*T),k*T);
+    if(END>T+.001&&XS.ext==="freeze"&&t1>T){const cl=lastClip||clips[clips.length-1];let src=lastImg,w=src&&src.width,h=src&&src.height;
+      if(!src&&cl.kind==="image"){src=cl.img;w=src.width;h=src.height}
+      if(!src&&cl.kind==="video"){const o=open.get(cl.id);const fr=o&&await o.sink.getCanvas(Math.max(0,cl.b-.05)).catch(()=>null);if(fr){src=fr.canvas;w=src.width;h=src.height}}
+      for(f=Math.max(0,Math.round((T-t0)*FPS));f<frames;f++){paint(x,src,w,h,cl.rot);over(f,f/FPS+t0-(T-.04));await vs.add(f/FPS,1/FPS);tell(f/frames)}}
+    vs.close()};
   await Promise.all([video(),(async()=>{for(const b of slices(sound))await as.add(b);as.close()})()]);await out.finalize();return new Blob([t.buffer],{type:"video/mp4"})}
+
+/* ---- الصوت الإضافي ---- */
+async function hearOf(blob){try{return await new OfflineAudioContext(2,1,SR).decodeAudioData(await blob.arrayBuffer())}catch(e){}
+  const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(blob)});try{const t=await input.getPrimaryAudioTrack();if(!t||!await t.canDecode())return null;const L=[];let n=0;for await(const w of new MB.AudioBufferSink(t).buffers()){L.push(w.buffer);n+=w.buffer.length}if(!n)return null;
+    const b=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:L[0].sampleRate});let p=0;for(const q of L){for(let c=0;c<2;c++)b.copyToChannel(q.getChannelData(Math.min(c,q.numberOfChannels-1)),c,p);p+=q.length}return b}catch(e){return null}finally{try{input.dispose()}catch(e){}}}
+async function useSnd(blob,name){$("sndname").textContent="يفتح الصوت...";$("sndon").hidden=false;const buf=await hearOf(blob);if(!buf||buf.duration<.3){alert("هذا الملف ليس فيه صوت يمكن فتحه");X=null;sndUI();return}
+  stopHear();X={buf,name:(name||"صوت").replace(/\.[^.]+$/,"")};XS.at=0;XS.loop=false;sums();preview()}
+let hear=null;const stopHear=()=>{if(hear){try{hear.stop()}catch(e){}try{hear.context.close()}catch(e){}hear=null}$("sndplay").textContent="▶︎ استمع"};
+function sndUI(){const on=!!X;$("sndon").hidden=!on;$("sndsum").textContent="صوت إضافي"+(on?" ("+X.name+")":"");if(!on)return;const T=total(),len=X.buf.duration;
+  $("sndname").textContent="🎵 "+X.name+" ("+time(len)+")";$("xvol").value=XS.vol;$("xvolv").textContent=XS.vol+"%";$("cvol").value=XS.cvol;$("cvolv").textContent=XS.cvol+"%";$("cvolrow").hidden=!XS.mix;
+  document.querySelectorAll("[data-xmix]").forEach(b=>press(b,(b.dataset.xmix==="1")===XS.mix));$("xat").max=Math.max(.5,T-.5).toFixed(1);$("xat").value=XS.at;$("xatv").textContent=time(XS.at);
+  const short=xEnd()<T-.05,long=xEnd()>T+.05;$("shortrow").hidden=!short;$("longrow").hidden=!long||XS.loop;
+  if(short){$("shorttip").textContent="الصوت ينتهي عند "+time(xEnd())+"، والفيديو "+time(T)+".";press($("xloop"),XS.loop);$("xloop").textContent=(XS.loop?"✓ ":"")+"كرّر الصوت حتى ينتهي الفيديو"}
+  if(long&&!XS.loop){$("longtip").textContent="الصوت أطول من الفيديو: ينتهي عند "+time(xEnd())+" والفيديو "+time(T)+". ماذا يحدث للفيديو؟";document.querySelectorAll("[data-ext]").forEach(b=>press(b,b.dataset.ext===XS.ext))}}
+$("snd").onchange=()=>{const f=$("snd").files[0];$("snd").value="";if(f)useSnd(f,f.name)};
+const soundsDB=()=>new Promise((ok,no)=>{const r=indexedDB.open("studio-sounds",1);r.onupgradeneeded=()=>r.result.createObjectStore("sounds",{keyPath:"id",autoIncrement:true});r.onsuccess=()=>{const d=r.result,t=d.transaction("sounds").objectStore("sounds").getAll();t.onsuccess=()=>{ok(t.result.reverse());d.close()};t.onerror=()=>no(t.error)};r.onerror=()=>no(r.error)});
+$("mysnd").onclick=async()=>{let L=[];try{L=await soundsDB()}catch(e){}
+  $("sndrows").replaceChildren(...(L.length?L.map(m=>btn("","🎵 "+(m.name||"صوت")+" ("+time(m.dur||0)+")",()=>{$("sndlist").close();useSnd(new Blob([m.data],{type:m.mime||"audio/mp4"}),m.name)})):[el("p","small","لا توجد أصوات بعد. احفظ صوتًا من لسان الصوت أو «اقرأ».")]));$("sndlist").showModal()};
+$("sndclose").onclick=()=>$("sndlist").close();
+$("sndx").onclick=()=>{stopHear();X=null;sums();preview()};
+$("sndplay").onclick=()=>{if(hear)return stopHear();if(!X)return;const A=new (window.AudioContext||window.webkitAudioContext)(),s=A.createBufferSource(),g=A.createGain();s.buffer=X.buf;g.gain.value=XS.vol/100;s.connect(g).connect(A.destination);s.onended=()=>{if(hear===s)stopHear()};s.start();hear=s;$("sndplay").textContent="■ إيقاف"};
+document.querySelectorAll("[data-xmix]").forEach(b=>b.onclick=()=>{XS.mix=b.dataset.xmix==="1";sums()});
+$("xvol").oninput=()=>{XS.vol=+$("xvol").value;$("xvolv").textContent=XS.vol+"%"};$("cvol").oninput=()=>{XS.cvol=+$("cvol").value;$("cvolv").textContent=XS.cvol+"%"};
+$("xat").oninput=()=>{XS.at=+$("xat").value;sums()};
+$("xloop").onclick=()=>{XS.loop=!XS.loop;sums()};
+document.querySelectorAll("[data-ext]").forEach(b=>b.onclick=()=>{XS.ext=b.dataset.ext;sums();preview()});
 
 /* ---- استخراج الكلام بمفتاح Gemini ---- */
 function wav16(buf){const o=new OfflineAudioContext(1,Math.max(1,Math.ceil(buf.duration*16000)),16000),s=o.createBufferSource();s.buffer=buf;s.connect(o.destination);s.start();return o.startRendering().then(b=>{const d=b.getChannelData(0),n=d.length,v=new DataView(new ArrayBuffer(44+n*2)),w=(p,t)=>[...t].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));
@@ -431,7 +496,7 @@ showCaps();
 
 /* ---- التجهيز والنتيجة ---- */
 let outs=[];
-$("make").onclick=async()=>{if(!clips.length)return;const T=total();if(T>600){say("الفيديو أطول من 10 دقائق. قصّر المقاطع ثم جرّب");return}
+$("make").onclick=async()=>{if(!clips.length)return;const T=full();if(T>600){say("الفيديو أطول من 10 دقائق. قصّر المقاطع ثم جرّب");return}
   const parts=S.split&&T>60?Math.ceil(T/60-.01):1,b=$("make"),old=b.textContent;b.disabled=true;$("add").disabled=true;let wake;try{wake=await navigator.wakeLock.request("screen")}catch(e){}
   try{outs=[];const t0=performance.now();for(let i=0;i<parts;i++){const a=i*T/parts,z=(i+1)*T/parts,blob=await film(a,z,p=>{b.textContent="يجهز"+(parts>1?" الجزء "+(i+1)+" من "+parts:"")+" "+Math.min(99,Math.round(p*100))+"%"});
       outs.push({file:new File([blob],"فيديو"+(parts>1?"-"+(i+1):"")+"-"+new Date().toISOString().slice(11,19).replace(/:/g,"")+".mp4",{type:"video/mp4"}),dur:z-a})}

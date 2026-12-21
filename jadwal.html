@@ -30,6 +30,9 @@ textarea{min-height:70px;resize:vertical}
 dialog{border:0;border-radius:18px;background:#22302c;color:#fff;width:min(94vw,520px);padding:16px}dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog form{display:grid;gap:10px}.kinds{display:flex;flex-wrap:wrap;gap:8px}.kinds button{min-height:40px;font-size:15px;font-weight:500;padding:4px 12px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:start;background:rgba(255,255,255,.08);border-radius:12px;padding:8px;cursor:pointer}.pick input{width:24px;height:24px;margin:8px;accent-color:var(--sun)}.pick b{display:block}.pick small{display:block;opacity:.85;font-size:13px}
+.ep{background:rgba(255,255,255,.08);border-radius:12px;padding:10px;display:grid;gap:6px}.ep input,.ep textarea{font-size:15px}.ep textarea{min-height:110px}.ep .tz{font-size:13px;opacity:.85}
+.it .x{display:none;white-space:pre-wrap;font-size:14px;background:rgba(0,0,0,.2);border-radius:10px;padding:8px;margin-top:6px}.it.open .x{display:block}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.stat div{background:var(--deep);border-radius:12px;padding:8px}.stat b{display:block;font-size:24px}.stat span{font-size:13px;opacity:.85}
 </style>
 </head>
@@ -40,8 +43,30 @@ dialog form{display:grid;gap:10px}.kinds{display:flex;flex-wrap:wrap;gap:8px}.ki
 <div class="stat" aria-live="polite"><div><b id="sAll">0</b><span>هذا الأسبوع</span></div><div><b id="sDone">0</b><span>نُشر</span></div><div><b id="sLeft">0</b><span>باقٍ</span></div></div>
 <div class="week"><button type="button" id="prev" aria-label="الأسبوع السابق">→ السابق</button><p id="range"></p><button type="button" id="next" aria-label="الأسبوع التالي">التالي ←</button></div>
 <button type="button" id="today" hidden>ارجع لهذا الأسبوع</button>
+<div class="two"><button type="button" id="ideas" class="sun">💡 اقترح مواضيع</button><button type="button" id="series" class="sun">📚 اصنع سلسلة</button></div>
 <div id="days" style="display:grid;gap:12px"></div>
 </main>
+<dialog id="idlg"><form method="dialog" id="iform">
+<h2>اقتراح مواضيع</h2>
+<p class="small">يقترح فكرتين لكل يوم من أيام الأسبوع المعروض، حسب قسم اليوم. أنت تختار ما يعجبك فيُضاف للجدول.</p>
+<label for="ifocus" class="small">ما الذي يهمك هذا الأسبوع؟ (اختياري)</label><input type="text" id="ifocus" maxlength="120" placeholder="مثل: الشتاء، الدوادمي، الادخار">
+<button type="button" class="sun" id="igo">اقترح</button>
+<p class="small" id="imsg" role="status" aria-live="polite"></p>
+<div id="ilist" style="display:grid;gap:8px"></div>
+<div class="two"><button type="button" class="sun" id="iadd" hidden>أضف المختار</button><button type="button" id="iclose">إغلاق</button></div>
+</form></dialog>
+<dialog id="sdlg"><form method="dialog" id="sform">
+<h2>سلسلة من موضوع واحد</h2>
+<p class="small">الصق موضوعك الطويل، فيقسمه على حلقات في أيام متتالية، وكل حلقة تنتهي بتشويق للتالية. إذا كتبت فكرة قصيرة فقط، يكتب لك مسودة تراجعها.</p>
+<label for="stext" class="small">الموضوع</label><textarea id="stext" maxlength="8000" style="min-height:150px"></textarea>
+<p class="small">عدد الحلقات</p><div class="kinds" id="scount" role="group" aria-label="عدد الحلقات"></div>
+<label for="sday" class="small">تبدأ يوم</label><select id="sday"></select>
+<p class="small">التوزيع</p><div class="kinds" id="sgap" role="group" aria-label="التوزيع"></div>
+<button type="button" class="sun" id="sgo">اصنع السلسلة</button>
+<p class="small" id="smsg" role="status" aria-live="polite"></p>
+<div id="slist" style="display:grid;gap:10px"></div>
+<div class="two"><button type="button" class="sun" id="sadd" hidden>أضفها للجدول</button><button type="button" id="sclose">إغلاق</button></div>
+</form></dialog>
 <dialog id="dlg"><form method="dialog" id="form">
 <h2 id="dh">موضوع جديد</h2>
 <label for="ft" class="small">الموضوع</label><input type="text" id="ft" maxlength="120" required>
@@ -73,10 +98,12 @@ function render(){const T=todayISO(),D=[...Array(7)].map((_,i)=>add(week,i)),W=p
     if(!L.length)s.append(el("p","empty",d<T?"لا شيء":"لا يوجد موضوع بعد"));
     for(const p of L){const it=el("div","it"+(p.done?" done":"")),ck=el("button","ck",p.done?"✓":"");ck.type="button";ck.setAttribute("aria-label",(p.done?"ألغِ علامة النشر: ":"علّمه منشورًا: ")+p.title);ck.setAttribute("aria-pressed",!!p.done);
       ck.onclick=()=>{p.done=!p.done;p.doneAt=p.done?Date.now():0;keep();render()};
-      const body=el("div");body.append(el("p","t",p.title),el("p","m",kname(p.kind)+(p.note?" · "+p.note:"")));const tools=el("div","tools");
+      const body=el("div");body.append(el("p","t",p.title),el("p","m",kname(p.kind)+(p.series?" · "+p.series:"")+(p.note?" · "+p.note:"")));const tools=el("div","tools");
       const b=(x,f,l)=>{const q=el("button",null,x);q.type="button";q.onclick=f;if(l)q.setAttribute("aria-label",l);return q};
       tools.append(b("تعديل",()=>open(p)),b("لليوم التالي",()=>{p.day=add(p.day,1);if(!D.includes(p.day))week=start(p.day);keep();render()},"انقله لليوم التالي"));
-      if(!p.done)tools.append(b("انسخ العنوان",async()=>{try{await navigator.clipboard.writeText(p.title)}catch(e){}}));body.append(tools);it.append(ck,body);s.append(it)}
+      if(!p.done)tools.append(b("انسخ العنوان",async e=>{try{await navigator.clipboard.writeText(p.title);e.target.textContent="✓ نُسخ"}catch(x){}}));
+      if(p.text){const x=el("p","x",p.text);tools.append(b("النص",()=>it.classList.toggle("open"),"اعرض نص "+p.title),b("انسخ النص",async e=>{try{await navigator.clipboard.writeText(p.text);e.target.textContent="✓ نُسخ"}catch(q){}}));body.append(tools,x)}else body.append(tools);
+      it.append(ck,body);s.append(it)}
     return s}))}
 let editing=null,kind="card";
 function kinds(){$("kinds").replaceChildren(...KINDS.map(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",k===kind);b.onclick=()=>{kind=k;kinds()};return b}))}
@@ -92,6 +119,49 @@ $("fdel").onclick=()=>{if(!editing||!confirm("تحذف «"+editing.title+"»؟")
 $("prev").onclick=()=>{week=add(week,-7);render()};$("next").onclick=()=>{week=add(week,7);render()};$("today").onclick=()=>{week=start(todayISO());render()};
 addEventListener("storage",e=>{if(e.key==="snap-plan"){try{plan=JSON.parse(e.newValue)||[]}catch(x){}render()}if(e.key==="snap-days")hue()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+/* ---- Gemini: نفس مفتاح المختصر ---- */
+const TOPICS=["سياسة","اقتصاد","رياضة","تقنية","ذاكرة التاريخ","موضوع خاص","موضوع خاص"];
+const AVOID="Avoid military, security, war, attacks, crime and sectarian topics. Keep politics neutral and non-partisan.";
+async function ask(prompt){const key=(box.get("mukhtasar-key")||"").replace(/[^\x21-\x7e]/g,"");if(!key)throw {say:"ضع مفتاح Gemini أولًا في لسان «المختصر»"};
+  const G="https://generativelanguage.googleapis.com/v1beta/",ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+  const lr=await fetch(G+"models?pageSize=1000",{headers:{"x-goog-api-key":key}}).catch(()=>null);if(!lr)throw {say:"لم يصل الطلب إلى Google. تأكد من الإنترنت"};if(lr.status===400||lr.status===401||lr.status===403)throw {say:"Google رفضت المفتاح. صحّحه في «المختصر»"};
+  const M=((await lr.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).filter(n=>/^gemini-\d.*flash/.test(n)&&!/image|tts|live|audio|robot|computer|preview|exp/.test(n)).sort((a,b)=>/lite/.test(a)-/lite/.test(b)||ver(b)-ver(a));let last=0;
+  for(const m of M.slice(0,3)){const r=await fetch(G+"models/"+m+":generateContent",{method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.8,responseMimeType:"application/json"}})}).catch(()=>null);
+    if(!r)continue;last=r.status;if(!r.ok)continue;const d=await r.json(),t=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");try{return JSON.parse(t.replace(/^```(json)?|```$/g,"").trim())}catch(e){}}
+  throw {say:last===429?"وصلت حد الاستخدام المجاني من Google حاليًا. انتظر دقيقة وجرّب":"لم يكتمل الطلب"+(last?" (رمز "+last+")":"")+". جرّب مرة ثانية"}}
+const busy=async(b,f,out)=>{b.disabled=true;const t=b.textContent;b.textContent="يفكر...";try{await f()}catch(e){$(out).textContent=e&&e.say||"لم يكتمل: "+(e&&e.message||e)}finally{b.disabled=false;b.textContent=t}};
+
+/* ---- اقتراح مواضيع ---- */
+let picks=[];
+$("ideas").onclick=()=>{$("imsg").textContent="";$("ilist").replaceChildren();$("iadd").hidden=true;$("idlg").showModal()};
+$("iclose").onclick=()=>$("idlg").close();
+$("igo").onclick=()=>busy($("igo"),async()=>{$("imsg").textContent="";const T=todayISO(),D=[...Array(7)].map((_,i)=>add(week,i)).filter(d=>d>=T);if(!D.length){$("imsg").textContent="هذا الأسبوع انتهى. انتقل للأسبوع التالي";return}
+  const have=plan.filter(p=>D.includes(p.day)).map(p=>p.title),days=D.map(d=>({day:d,name:nice(d,{weekday:"long"}),section:TOPICS[parse(d).getUTCDay()]}));
+  const L=await ask("You plan short Arabic Snapchat stories for a Saudi audience. For each day below, suggest 2 engaging, evergreen topic ideas that fit the day's section. Each idea: a catchy Arabic title (max 9 words) and a one-line Arabic angle explaining what the story covers (max 18 words). Ideas must be factual in nature and verifiable; do not invent statistics. "+AVOID+($("ifocus").value.trim()?" The creator wants this week to relate to: "+$("ifocus").value.trim()+".":"")+(have.length?" Do not repeat these planned topics: "+have.join(" | ")+".":"")+"\nDays: "+JSON.stringify(days)+"\nReturn JSON array: [{\"day\":\"YYYY-MM-DD\",\"title\":\"...\",\"angle\":\"...\"}].");
+  picks=(Array.isArray(L)?L:[]).filter(x=>x&&x.title&&D.includes(x.day));if(!picks.length){$("imsg").textContent="لم تصل اقتراحات، جرّب مرة ثانية";return}
+  $("ilist").replaceChildren(...D.flatMap(d=>{const P=picks.filter(x=>x.day===d);if(!P.length)return[];return [el("p","small",nice(d,{weekday:"long"})+" · "+TOPICS[parse(d).getUTCDay()]),...P.map(x=>{const l=el("label","pick"),c=el("input"),t=el("div");c.type="checkbox";c.checked=true;x.box=c;t.append(el("b",null,x.title),el("small",null,x.angle||""));l.append(c,t);return l})]}));
+  $("imsg").textContent="ألغِ علامة ما لا يعجبك، ثم اضغط «أضف المختار». تأكد من المعلومات قبل النشر.";$("iadd").hidden=false},"imsg");
+$("iadd").onclick=()=>{const A=picks.filter(x=>x.box&&x.box.checked);for(const x of A)plan.push({id:Date.now()+Math.random(),title:x.title,kind:"card",day:x.day,note:x.angle||"",done:false});keep();$("idlg").close();render()};
+
+/* ---- السلسلة ---- */
+let S={n:3,gap:1},eps=[];
+function sopts(){$("scount").replaceChildren(...[3,4,5].map(n=>{const b=el("button",null,n+" حلقات");b.type="button";b.setAttribute("aria-pressed",S.n===n);b.onclick=()=>{S.n=n;sopts()};return b}));
+  $("sgap").replaceChildren(...[[1,"كل يوم"],[2,"يوم بعد يوم"]].map(([g,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",S.gap===g);b.onclick=()=>{S.gap=g;sopts()};return b}))}
+$("series").onclick=()=>{sopts();const T=todayISO(),D=[...Array(14)].map((_,i)=>add(T,i));$("sday").replaceChildren(...D.map(d=>{const o=el("option",null,nice(d,{weekday:"long",day:"numeric",month:"long"}));o.value=d;return o}));
+  $("smsg").textContent="";$("slist").replaceChildren();$("sadd").hidden=true;$("sdlg").showModal()};
+$("sclose").onclick=()=>$("sdlg").close();
+$("sgo").onclick=()=>busy($("sgo"),async()=>{const t=$("stext").value.trim();if(t.length<10){$("smsg").textContent="اكتب الموضوع أو الفكرة أولًا";$("stext").focus();return}const idea=t.length<200;$("smsg").textContent="";
+  const L=await ask((idea?"Write a short Arabic Snapchat story series as a DRAFT about this idea: "+JSON.stringify(t)+". Use only well-established general facts and no specific statistics, dates or quotes unless certain.":"Split this Arabic text into a Snapchat story series. Keep the author's own wording as much as possible, reorder minimally, and do not add any new facts. Text: "+JSON.stringify(t))+
+    " Make exactly "+S.n+" episodes. Each episode: a short Arabic title (max 8 words), the episode text (40 to 90 words, fits one or two story cards), and except for the last episode a one-line Arabic teaser for the next episode that builds curiosity without spoiling it. "+AVOID+" Return JSON array: [{\"title\":\"...\",\"text\":\"...\",\"teaser\":\"...\"}].");
+  eps=(Array.isArray(L)?L:[]).filter(x=>x&&x.text).slice(0,S.n);if(!eps.length){$("smsg").textContent="لم تصل الحلقات، جرّب مرة ثانية";return}
+  const start=$("sday").value;eps.forEach((e,i)=>e.day=add(start,i*S.gap));
+  $("slist").replaceChildren(...eps.map((e,i)=>{const w=el("div","ep"),ti=el("input"),tx=el("textarea");ti.type="text";ti.value=e.title||"";ti.setAttribute("aria-label","عنوان الحلقة "+(i+1));ti.oninput=()=>e.title=ti.value;
+    tx.value=e.text+(e.teaser?"\n\n"+e.teaser:"");tx.setAttribute("aria-label","نص الحلقة "+(i+1));tx.oninput=()=>{e.text=tx.value;e.teaser=""};
+    w.append(el("b",null,"الحلقة "+(i+1)+" من "+eps.length+" · "+nice(e.day,{weekday:"long",day:"numeric",month:"long"})),ti,tx);return w}));
+  $("smsg").textContent=idea?"هذه مسودة. راجع المعلومات وعدّل النص قبل النشر.":"راجع الحلقات وعدّل ما تريد، ثم أضفها للجدول.";$("sadd").hidden=false},"smsg");
+$("sadd").onclick=()=>{const name=(eps[0].title||"سلسلة").slice(0,30),n=eps.length;eps.forEach((e,i)=>plan.push({id:Date.now()+i,title:"("+(i+1)+"/"+n+") "+(e.title||name),kind:"card",day:e.day,note:"",series:"سلسلة "+(i+1)+" من "+n,text:(e.text+(e.teaser?"\n\n"+e.teaser:"")).trim(),done:false}));
+  keep();week=start(eps[0].day);$("sdlg").close();render()};
+
 render();
 </script>
 </body>

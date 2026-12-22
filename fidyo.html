@@ -26,6 +26,10 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(-
 label.r{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:15px}label.r output{min-width:46px;text-align:left;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--sun);height:30px}
 .small{font-size:14px;opacity:.9}#msg{font-size:15px;min-height:1em}
+#sndon{display:grid;gap:12px;margin-top:4px;padding-top:12px;border-top:1px solid rgba(255,255,255,.15)}
+#sndname{font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sndon .sub{margin:6px 0 -4px;font-weight:700;opacity:.8}#longrow,#shortrow{display:grid;gap:8px}
+#sndbox summary{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:46px}
 .cap{display:grid;grid-template-columns:62px 1fr 40px;gap:8px;align-items:start}.cap span{font-size:13px;opacity:.85;padding-top:10px;font-variant-numeric:tabular-nums}.cap textarea{min-height:48px;font-size:16px;padding:8px 10px}.cap button{min-height:44px;padding:0}
 #view{display:block;width:min(100%,300px);aspect-ratio:9/16;margin:0 auto;border-radius:14px;background:#000}
 textarea{width:100%;border:0;border-radius:12px;padding:10px 14px;font:500 17px/1.5 Alexandria,system-ui;background:#fff;color:var(--ink);resize:vertical;min-height:76px}
@@ -70,14 +74,14 @@ video{display:block;width:100%;max-height:60dvh;border-radius:12px;background:#0
 <p class="small">ضع صوتًا على الفيديو: تعليقك، أو موسيقى، أو قراءة من «اقرأ».</p>
 <div class="two"><label class="file">من جوالك<small>صوت، أو فيديو يُؤخذ صوته</small><input type="file" id="snd" data-lib="1" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac"></label><button type="button" id="mysnd">من أصواتي<small>ما حفظته في لسان الصوت</small></button></div>
 <div id="sndon" hidden>
-<div class="clip"><div></div><div><p class="nm" id="sndname" style="font-weight:700"></p></div></div>
+<p id="sndname"></p>
 <div class="two"><button type="button" id="sndplay">▶︎ استمع</button><button type="button" id="sndx">إزالة الصوت</button></div>
-<div class="two" role="group" aria-label="صوت المقاطع"><button type="button" data-xmix="1">ادمجه مع صوت المقاطع</button><button type="button" data-xmix="0">بدل صوت المقاطع</button></div>
-<label class="r">الصوت الجديد<input type="range" id="xvol" min="0" max="150" step="5"><output id="xvolv"></output></label>
+<p class="small sub">صوت المقاطع الأصلي</p><div class="two" role="group" aria-label="صوت المقاطع"><button type="button" data-xmix="1">يبقى معه</button><button type="button" data-xmix="0">يُحذف</button></div>
+<p class="small sub">العلو والبداية</p><label class="r">الصوت الجديد<input type="range" id="xvol" min="0" max="150" step="5"><output id="xvolv"></output></label>
 <label class="r" id="cvolrow">صوت المقاطع<input type="range" id="cvol" min="0" max="150" step="5"><output id="cvolv"></output></label>
 <label class="r">يبدأ عند<input type="range" id="xat" min="0" step="0.5" value="0"><output id="xatv"></output></label>
 <div id="shortrow"><p class="small" id="shorttip"></p><button type="button" id="xloop" aria-pressed="false">كرّر الصوت حتى ينتهي الفيديو</button></div>
-<div id="longrow"><p class="small" id="longtip"></p><div class="three" role="group" aria-label="إذا كان الصوت أطول"><button type="button" data-ext="off">اقطع الصوت</button><button type="button" data-ext="loop">كرّر الفيديو</button><button type="button" data-ext="freeze">ثبّت آخر لقطة</button></div></div>
+<div id="longrow"><p class="small sub">إذا كان الصوت أطول من الفيديو</p><p class="small" id="longtip"></p><div class="three" role="group" aria-label="إذا كان الصوت أطول"><button type="button" data-ext="off">اقطع الصوت</button><button type="button" data-ext="loop">كرّر الفيديو</button><button type="button" data-ext="freeze">ثبّت آخر لقطة</button></div></div>
 </div></div></details>
 <dialog id="sndlist" aria-label="أصواتي" style="border:0;border-radius:16px;background:#22302c;color:#fff;width:min(92vw,460px);padding:14px"><div id="sndrows" style="display:grid;gap:8px;margin-bottom:10px;max-height:60vh;overflow:auto"></div><button type="button" id="sndclose">رجوع</button></dialog>
 <details id="capbox" hidden><summary id="capsum">ترجمة مكتوبة للكلام</summary><div>
@@ -442,12 +446,12 @@ async function hearOf(blob){try{return await new OfflineAudioContext(2,1,SR).dec
 async function useSnd(blob,name){$("sndname").textContent="يفتح الصوت...";$("sndon").hidden=false;const buf=await hearOf(blob);if(!buf||buf.duration<.3){alert("هذا الملف ليس فيه صوت يمكن فتحه");X=null;sndUI();return}
   stopHear();X={buf,name:(name||"صوت").replace(/\.[^.]+$/,"")};XS.at=0;XS.loop=false;sums();preview()}
 let hear=null;const stopHear=()=>{if(hear){try{hear.stop()}catch(e){}try{hear.context.close()}catch(e){}hear=null}$("sndplay").textContent="▶︎ استمع"};
-function sndUI(){const on=!!X;$("sndon").hidden=!on;$("sndsum").textContent="صوت إضافي"+(on?" ("+X.name+")":"");if(!on)return;const T=total(),len=X.buf.duration;
-  $("sndname").textContent="🎵 "+X.name+" ("+time(len)+")";$("xvol").value=XS.vol;$("xvolv").textContent=XS.vol+"%";$("cvol").value=XS.cvol;$("cvolv").textContent=XS.cvol+"%";$("cvolrow").hidden=!XS.mix;
+function sndUI(){const on=!!X;$("sndon").hidden=!on;$("sndsum").textContent="صوت إضافي"+(on?" ✓":"");if(!on)return;const T=total(),len=X.buf.duration;
+  $("sndname").textContent="🎵 "+time(len)+" · "+X.name;$("xvol").value=XS.vol;$("xvolv").textContent=XS.vol+"%";$("cvol").value=XS.cvol;$("cvolv").textContent=XS.cvol+"%";$("cvolrow").hidden=!XS.mix;
   document.querySelectorAll("[data-xmix]").forEach(b=>press(b,(b.dataset.xmix==="1")===XS.mix));$("xat").max=Math.max(.5,T-.5).toFixed(1);$("xat").value=XS.at;$("xatv").textContent=time(XS.at);
   const short=xEnd()<T-.05,long=xEnd()>T+.05;$("shortrow").hidden=!short;$("longrow").hidden=!long||XS.loop;
   if(short){$("shorttip").textContent="الصوت ينتهي عند "+time(xEnd())+"، والفيديو "+time(T)+".";press($("xloop"),XS.loop);$("xloop").textContent=(XS.loop?"✓ ":"")+"كرّر الصوت حتى ينتهي الفيديو"}
-  if(long&&!XS.loop){$("longtip").textContent="الصوت أطول من الفيديو: ينتهي عند "+time(xEnd())+" والفيديو "+time(T)+". ماذا يحدث للفيديو؟";document.querySelectorAll("[data-ext]").forEach(b=>press(b,b.dataset.ext===XS.ext))}}
+  if(long&&!XS.loop){$("longtip").textContent="الصوت "+time(xEnd())+" والفيديو "+time(T)+". ماذا يحدث للفيديو؟";document.querySelectorAll("[data-ext]").forEach(b=>press(b,b.dataset.ext===XS.ext))}}
 $("snd").onchange=()=>{const f=$("snd").files[0];$("snd").value="";if(f)useSnd(f,f.name)};
 const soundsDB=()=>new Promise((ok,no)=>{const r=indexedDB.open("studio-sounds",1);r.onupgradeneeded=()=>r.result.createObjectStore("sounds",{keyPath:"id",autoIncrement:true});r.onsuccess=()=>{const d=r.result,t=d.transaction("sounds").objectStore("sounds").getAll();t.onsuccess=()=>{ok(t.result.reverse());d.close()};t.onerror=()=>no(t.error)};r.onerror=()=>no(r.error)});
 $("mysnd").onclick=async()=>{let L=[];try{L=await soundsDB()}catch(e){}
@@ -474,10 +478,11 @@ async function listen(){const key=(box.get("mukhtasar-key")||"").replace(/[^\x21
   const M=((await lr.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).filter(n=>/^gemini-\d.*flash/.test(n)&&!/image|tts|live|robot|computer|preview|exp/.test(n)).sort((a,b)=>/lite/.test(a)-/lite/.test(b)||ver(b)-ver(a));
   const prompt="Transcribe all speech in this audio exactly as spoken, in its original language and dialect. Do not translate, summarize or correct grammar. Return only a JSON array of caption segments: [{\"s\":start_seconds,\"e\":end_seconds,\"t\":\"text\"}]. Each segment at most 7 words and at most 4 seconds, in order, timestamps measured from the start of the audio with 0.1 second precision. If there is no speech, return [].";
   const body=JSON.stringify({contents:[{parts:[{inline_data:{mime_type:"audio/wav",data:b64(bytes)}},{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}});let last=0;
-  for(const m of M.slice(0,3)){const r=await fetch(G+"models/"+m+":generateContent",{method:"POST",headers:H,body}).catch(()=>null);if(!r){last=0;continue}last=r.status;if(!r.ok)continue;
-    const d=await r.json(),txt=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");let L;try{L=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim())}catch(e){continue}
-    if(!Array.isArray(L))continue;return L.map(x=>({s:Math.max(0,+x.s||0),e:Math.min(T,+x.e||0),t:String(x.t||"").trim()})).filter(x=>x.t&&x.e>x.s).sort((a,b)=>a.s-b.s)}
-  throw {say:last===429?"وصلت حد الاستخدام المجاني من Google حاليًا. انتظر دقيقة وجرّب":"لم أقدر أستخرج الكلام الآن"+(last?" (رمز "+last+")":"")+". جرّب مرة ثانية"}}
+  for(const m of M.slice(0,6))for(let i=0;i<3;i++){const r=await fetch(G+"models/"+m+":generateContent",{method:"POST",headers:H,body}).catch(()=>null);if(!r){last=0;break}last=r.status;
+    if(r.status===503||r.status===500){$("capmsg").textContent="Google مزدحمة، يعيد المحاولة"+".".repeat(i+1);await new Promise(q=>setTimeout(q,2000*(i+1)));continue}if(!r.ok)break;
+    const d=await r.json(),txt=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");let L;try{L=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim())}catch(e){break}
+    if(!Array.isArray(L))break;return L.map(x=>({s:Math.max(0,+x.s||0),e:Math.min(T,+x.e||0),t:String(x.t||"").trim()})).filter(x=>x.t&&x.e>x.s).sort((a,b)=>a.s-b.s)}
+  throw {say:last===429?"وصلت حد الاستخدام المجاني من Google حاليًا. انتظر دقيقة وجرّب":last===503||last===500?"خوادم Google مزدحمة الآن. انتظر دقيقة أو دقيقتين وجرّب":"لم أقدر أستخرج الكلام الآن"+(last?" (رمز "+last+")":"")+". جرّب مرة ثانية"}}
 const lines=n=>n===1?"سطر واحد":n===2?"سطران":n<=10?n+" أسطر":n+" سطرًا";
 function showCaps(){const on=caps.length>0;$("capedit").hidden=!on;$("capsum").textContent="ترجمة مكتوبة للكلام"+(on?" ("+lines(caps.length)+")":"");$("capgo").textContent=on?"استخرج الكلام من جديد":"استخرج الكلام";
   $("caplist").replaceChildren(...caps.map((c,i)=>{const w=el("div","cap"),t=el("textarea");t.value=c.t;t.setAttribute("aria-label","سطر "+(i+1));t.oninput=()=>{c.t=t.value;preview()};t.onfocus=()=>{$("scrub").value=Math.min(+$("scrub").max,c.s+capShift+.05).toFixed(2);preview()};

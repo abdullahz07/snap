@@ -126,10 +126,12 @@ async function ask(prompt){const key=(box.get("mukhtasar-key")||"").replace(/[^\
   const G="https://generativelanguage.googleapis.com/v1beta/",ver=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
   const lr=await fetch(G+"models?pageSize=1000",{headers:{"x-goog-api-key":key}}).catch(()=>null);if(!lr)throw {say:"لم يصل الطلب إلى Google. تأكد من الإنترنت"};if(lr.status===400||lr.status===401||lr.status===403)throw {say:"Google رفضت المفتاح. صحّحه في «المختصر»"};
   const M=((await lr.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).filter(n=>/^gemini-\d.*flash/.test(n)&&!/image|tts|live|audio|robot|computer|preview|exp/.test(n)).sort((a,b)=>/lite/.test(a)-/lite/.test(b)||ver(b)-ver(a));let last=0;
-  for(const m of M.slice(0,3)){const r=await fetch(G+"models/"+m+":generateContent",{method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.8,responseMimeType:"application/json"}})}).catch(()=>null);
-    if(!r)continue;last=r.status;if(!r.ok)continue;const d=await r.json(),t=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");try{return JSON.parse(t.replace(/^```(json)?|```$/g,"").trim())}catch(e){}}
-  throw {say:last===429?"وصلت حد الاستخدام المجاني من Google حاليًا. انتظر دقيقة وجرّب":"لم يكتمل الطلب"+(last?" (رمز "+last+")":"")+". جرّب مرة ثانية"}}
-const busy=async(b,f,out)=>{b.disabled=true;const t=b.textContent;b.textContent="يفكر...";try{await f()}catch(e){$(out).textContent=e&&e.say||"لم يكتمل: "+(e&&e.message||e)}finally{b.disabled=false;b.textContent=t}};
+  // إذا كانت Google مزدحمة (503) ينتظر ويعيد، ثم ينتقل لنموذج آخر
+  for(const m of M.slice(0,6))for(let i=0;i<3;i++){const r=await fetch(G+"models/"+m+":generateContent",{method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.8,responseMimeType:"application/json"}})}).catch(()=>null);
+    if(!r)break;last=r.status;if(r.status===503||r.status===500){busyNote(i);await new Promise(q=>setTimeout(q,2000*(i+1)));continue}if(!r.ok)break;const d=await r.json(),t=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");try{return JSON.parse(t.replace(/^```(json)?|```$/g,"").trim())}catch(e){break}}
+  throw {say:last===429?"وصلت حد الاستخدام المجاني من Google حاليًا. انتظر دقيقة وجرّب":last===503||last===500?"خوادم Google مزدحمة الآن. انتظر دقيقة أو دقيقتين وجرّب":"لم يكتمل الطلب"+(last?" (رمز "+last+")":"")+". جرّب مرة ثانية"}}
+let noteTo=null;const busyNote=i=>{if(noteTo)$(noteTo).textContent="Google مزدحمة، يعيد المحاولة"+".".repeat(i+1)};
+const busy=async(b,f,out)=>{noteTo=out;b.disabled=true;const t=b.textContent;b.textContent="يفكر...";try{await f()}catch(e){$(out).textContent=e&&e.say||"لم يكتمل: "+(e&&e.message||e)}finally{b.disabled=false;b.textContent=t}};
 
 /* ---- اقتراح مواضيع ---- */
 let picks=[];

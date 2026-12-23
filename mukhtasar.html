@@ -65,7 +65,7 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;min-height:44px;di
 .pic{display:grid;grid-template-columns:96px 1fr;gap:12px;background:var(--deep);border-radius:14px;padding:10px;align-items:start}.pic img{width:96px;height:128px;object-fit:cover;border-radius:8px}
 .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.nums button{padding:0;min-height:44px;border:0;border-radius:9px;background:rgba(255,255,255,.2);color:#fff}.nums .used{background:rgba(255,255,255,.07);color:rgba(255,255,255,.6)}.nums [aria-pressed=true]{background:var(--sun);color:#1c2b2e}
 .names{font-size:14px;margin-top:8px}
-.over{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:var(--bg)}.bar{flex:none;display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:8px 12px calc(8px);background:var(--deep)}
+.over{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:var(--bg)}.bar{flex:none;display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:8px 12px calc(8px);background:var(--deep)}.allfmt{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:15px;color:#fff;min-height:40px;cursor:pointer}.allfmt input{width:22px;height:22px;flex:none;accent-color:#F2C14E}
 </style>
 <section id="out" aria-label="البطاقات"></section>
 <details id="keybox"><summary>إعدادات المفتاح</summary>
@@ -91,6 +91,10 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const head=s=>s?s+" | ":"";
 const card=c=>({id:c.id,day:new Date().getDay(),topic:c.topic||"معلومة",title:head(c.sub)+c.title,text:c.text,source:c.source});
 const edited=c=>{try{return JSON.parse(localStorage.getItem("snap-edit-"+c.id))}catch(e){}};
+// تنسيق النص المشترك: الخط والحجم والمسافات والمحاذاة واللون، يُطبَّق على كل البطاقات
+const FMT=["ink","tsize","tpos","twidth","tlead","align","bold","font"],pickFmt=l=>{const o={};if(l)for(const k of FMT)if(k in l)o[k]=l[k];return o};
+const fmt=()=>{try{return JSON.parse(localStorage.getItem("mukhtasar-fmt"))||null}catch(e){return null}};
+const forAll=()=>{try{return localStorage.getItem("mukhtasar-fmt-all")!=="0"}catch(e){return true}};
 // الختم: تصميمه ومكان ظهوره من لسان الختم، ولكل بطاقة استثناء
 const jget=q=>{try{return JSON.parse(localStorage.getItem(q))}catch(e){return null}},jset=(q,v)=>{try{localStorage.setItem(q,JSON.stringify(v))}catch(e){}},localDay=()=>new Date().toLocaleDateString("en-CA");
 const sealAll=()=>{const m=jget("snap-seal");return m==="always"||m===localDay()},sealOn=id=>{const m=jget("snap-seal-cards")||{};return id in m?!!m[id]:sealAll()};
@@ -125,7 +129,7 @@ async function attach(w,file,look){const g=i=>w.document.getElementById(i),d=new
 const grab=async(w,c,sel)=>Promise.all([...w.document.querySelectorAll("#out "+sel)].map(async(i,n)=>{const b=await(await fetch(i.src)).blob(),x=/mp4/.test(b.type)?"mp4":/webm/.test(b.type)?"webm":/png/.test(b.type)?"png":"jpg";
   return new File([b],"card-"+(cards.indexOf(c)+1)+(n?"-"+(n+1):"")+"."+x,{type:b.type})}));
 const render=k=>queue=queue.catch(()=>{}).then(async()=>{const c=k.c,w=await studio(),d=edited(c)||{};
-  w.reset(Object.assign(card(c),d.text?{day:d.day,topic:d.topic,title:d.title,text:d.text,source:d.source}:{},d.look?{look:d.look}:{},{stamp:{...(d.stamp&&d.stamp.own?d.stamp:{}),on:sealOn(c.id)}},{tone:hues()[c.id]||""}));
+  w.reset(Object.assign(card(c),d.text?{day:d.day,topic:d.topic,title:d.title,text:d.text,source:d.source}:{},d.look?{look:d.look}:fmt()?{look:fmt()}:{},{stamp:{...(d.stamp&&d.stamp.own?d.stamp:{}),on:sealOn(c.id)}},{tone:hues()[c.id]||""}));
   if(k.media)await attach(w,k.media,k.look);
   await w.draw();const f=await grab(w,c,"img");w.document.getElementById("nophoto").onclick();if(!f.length)throw new Error("empty");k.files=f});
 async function send(files){inOrder(files,"لم تتم المشاركة. اضغط مطولًا على البطاقة واحفظها")}
@@ -166,6 +170,9 @@ function gallery(at){
 async function edit(k,paint){
   if(busy)return;const c=k.c,key="snap-edit-"+c.id,old=localStorage.getItem(key),o=el("div","over"),bar=el("div","bar");let w=null,media=k.media||null;
   const close=()=>{o.remove();document.documentElement.style.overflow="";lock(false)};
+  const f0=JSON.stringify(pickFmt((edited(c)||{}).look||fmt())),many=cards.filter(x=>art.get(x)).length>1;
+  const allBox=el("label","allfmt"),chk=el("input");chk.type="checkbox";chk.checked=forAll();chk.onchange=()=>{try{localStorage.setItem("mukhtasar-fmt-all",chk.checked?"1":"0")}catch(e){}};
+  allBox.append(chk,el("span","","طبّق تغيير الخط والحجم والمسافات على كل البطاقات"));allBox.hidden=!many;
   const hue0=raw("snap-cards"),day0=raw("snap-days"),seal0=raw("snap-seal-cards"),sync=()=>{if(raw("snap-days")!==day0)redraw("اللون")};
   const no=btn("line","إلغاء",()=>{close();put("snap-cards",hue0);put("snap-seal-cards",seal0);put("snap-days",day0);try{old===null?localStorage.removeItem(key):localStorage.setItem(key,old)}catch(e){}});
   const yes=btn("all","تم",async()=>{const g=i=>w.document.getElementById(i);yes.disabled=no.disabled=true;
@@ -177,11 +184,16 @@ async function edit(k,paint){
       const f=await grab(w,c,v?"video":"img");if(!f.length)throw 0;
       if(g("tools").hidden)media=null;if(media!==k.media)k.pic=null;
       k.media=media;k.files=f;k.look=media?{fit:(w.document.querySelector('[data-fit][aria-pressed="true"]')||{dataset:{fit:"fill"}}).dataset.fit,zoom:g("zoom").value,px:g("px").value,py:g("py").value,shade:g("shade").value}:null;
-      close();paint();sync()}
+      close();paint();sync();
+      // نسخ التنسيق الجديد إلى بقية البطاقات
+      const F=pickFmt((edited(c)||{}).look);
+      if(many&&chk.checked&&Object.keys(F).length&&JSON.stringify(F)!==f0){try{localStorage.setItem("mukhtasar-fmt",JSON.stringify(F))}catch(e){}
+        for(const x of cards){if(x===c)continue;const d=edited(x);if(d){d.look={...(d.look||{}),...F};try{localStorage.setItem("snap-edit-"+x.id,JSON.stringify(d))}catch(e){}}}
+        redraw("التنسيق")}}
     catch(e){alert("لم تكتمل البطاقة، جرّب مرة ثانية")}
     finally{yes.disabled=no.disabled=false;yes.textContent="تم"}});
-  yes.disabled=true;bar.append(yes,no);o.append(bar);document.body.append(o);document.documentElement.style.overflow="hidden";lock(true);
-  try{w=await page(card(c),o,"flex:1;width:100%;border:0");if(!o.isConnected)return;
+  yes.disabled=true;bar.append(yes,no,allBox);o.append(bar);document.body.append(o);document.documentElement.style.overflow="hidden";lock(true);
+  try{w=await page({...card(c),...(edited(c)||!fmt()?{}:{look:fmt()})},o,"flex:1;width:100%;border:0");if(!o.isConnected)return;
     w.document.addEventListener("change",e=>{if(e.target.id==="photo"&&e.target.files[0])media=e.target.files[0]},true);
     if(media)await attach(w,media,k.look);yes.disabled=false}
   catch(e){if(o.isConnected){close();alert("لم تفتح صفحة التعديل. تأكد من الإنترنت وجرّب مرة ثانية")}}}

@@ -46,7 +46,7 @@ progress{width:100%;height:12px;accent-color:var(--sun)}
 <h1>نص على فيديو</h1>
 <div id="cols">
 <div id="left">
-<label class="file sun"><span id="fname">اختر الفيديو</span><input type="file" id="file" data-lib="1" accept="video/*,.mov,.mp4"></label>
+<label class="file sun"><span id="fname">اختر الفيديو</span><input type="file" id="file" accept="video/*,.mov,.mp4"></label>
 <p id="note" role="status"></p>
 <div id="stage"><canvas id="view" width="540" height="960" aria-label="معاينة البطاقة"></canvas>
 <div id="box" aria-hidden="true"><i data-h="n"></i><i data-h="s"></i><i data-h="e"></i><i data-h="w"></i></div></div>
@@ -298,7 +298,7 @@ box.onpointermove=e=>{if(!drag)return;const {h,s,k}=drag,dx=Math.round((e.client
 box.onpointerup=box.onpointercancel=()=>{drag=null};
 
 $("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f||busy)return;stop();clearOuts();$("fname").textContent="يفتح الفيديو...";$("note").textContent="";
-  try{const c=await openClip(f);if(clip)clip.input.dispose();clip=c;file=f;snd=undefined;frame=null;ui();await seek();$("fname").textContent="غيّر الفيديو"}
+  try{if(/^image\//.test(f.type))throw {say:"هذه صورة. اختر مقطع فيديو."};const c=await openClip(f);if(clip)clip.input.dispose();clip=c;file=f;snd=undefined;frame=null;ui();await seek();$("fname").textContent="غيّر الفيديو"}
   catch(e){$("fname").textContent=file?"غيّر الفيديو":"اختر الفيديو";$("note").textContent=e&&e.say||"تعذر فتح هذا الفيديو. جرّب مقطعًا آخر."+(e&&e.message?" ("+String(e.message).slice(0,80)+")":"")}};
 
 /* التجهيز */

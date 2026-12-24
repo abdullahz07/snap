@@ -29,7 +29,8 @@ main{max-width:940px;margin:auto;padding:20px 16px 64px;display:grid;gap:14px}
 #box i::after{content:"";width:18px;height:18px;border-radius:50%;background:var(--sun);border:3px solid var(--dark)}
 #box [data-h=s]{bottom:-22px;left:calc(50% - 22px);cursor:ns-resize}#box [data-h=n]{top:-22px;left:calc(50% - 22px);cursor:ns-resize}
 #box [data-h=e]{right:-22px;top:calc(50% - 22px);cursor:ew-resize}#box [data-h=w]{left:-22px;top:calc(50% - 22px);cursor:ew-resize}
-.playing #box{visibility:hidden}
+.playing #box{visibility:hidden}.editing #box{border-color:var(--sun);pointer-events:none}.editing #box i{visibility:hidden}
+#edit{position:absolute;left:0;top:0;transform-origin:0 0;height:auto;margin:0;border:0;border-radius:0;background:none;resize:none;text-align:center;white-space:pre-wrap;overflow-y:auto;scrollbar-width:none;caret-color:var(--sun);outline:0;min-height:0}
 .nav{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;text-align:center}
 .card{background:var(--deep);border-radius:16px;padding:14px;display:grid;gap:12px;align-content:start}
 label.r{display:grid;grid-template-columns:92px 1fr 46px;gap:10px;align-items:center;font-size:15px}label.r output{text-align:left;font-variant-numeric:tabular-nums}
@@ -49,10 +50,10 @@ progress{width:100%;height:12px;accent-color:var(--sun)}
 <label class="file sun"><span id="fname">اختر الفيديو</span><input type="file" id="file" accept="video/*,.mov,.mp4"></label>
 <p id="note" role="status"></p>
 <div id="stage"><canvas id="view" width="540" height="960" aria-label="معاينة البطاقة"></canvas>
-<div id="box" aria-hidden="true"><i data-h="n"></i><i data-h="s"></i><i data-h="e"></i><i data-h="w"></i></div></div>
+<div id="box" aria-hidden="true"><i data-h="n"></i><i data-h="s"></i><i data-h="e"></i><i data-h="w"></i></div><textarea id="edit" aria-label="تعديل نص هذه البطاقة" spellcheck="false" hidden></textarea></div>
 <div class="nav"><button type="button" id="prev">السابقة</button><strong id="count" aria-live="polite"></strong><button type="button" id="next">التالية</button></div>
-<button type="button" id="play">▶︎ شغّل المعاينة</button>
-<p class="small">اسحب النقاط الصفراء لتكبير المربع أو تصغيره، واسحب داخله لتحريكه. النص يعيد توزيع نفسه على البطاقات.</p>
+<div class="g2"><button type="button" id="pen">عدّل النص هنا</button><button type="button" id="play">▶︎ شغّل المعاينة</button></div>
+<p class="small">اضغط على أي كلمة لتعدّلها في مكانها. اسحب النقاط الصفراء لتكبير المربع أو تصغيره، واسحب داخله لتحريكه. النص يعيد توزيع نفسه على البطاقات.</p>
 </div>
 <div id="side">
 <section class="card"><h2>المربع والخط</h2>
@@ -232,15 +233,19 @@ let cards=[],cur=0;
 function layout(){
   mctx.font=fontOf();mctx.direction="rtl";
   const max=S.w-PAD*2,room=Math.max(1,Math.floor((S.h-PAD*1.4)/(S.size*S.lead)));cards=[];
-  for(const part of S.text.replace(/\r/g,"").split(/\n\s*\n+/)){
-    const paras=S.keep==="1"?part.split("\n"):[part.replace(/\n/g," ")],L=[];
-    for(const p of paras){let line="";for(const w of p.trim().split(/\s+/)){if(!w)continue;const q=line?line+" "+w:w;if(line&&mctx.measureText(q).width>max){L.push(line);line=w}else line=q}if(line)L.push(line)}
+  let L=[],line=null;const endLine=()=>{if(line)L.push(line);line=null};
+  const endPart=()=>{endLine();
     // إذا انتهت جملة قرب آخر البطاقة نقف عندها بدل أن نقطع التي بعدها
     let i=0;while(i<L.length){let n=Math.min(room,L.length-i);
-      if(i+n<L.length)for(let j=n;j>=Math.max(1,Math.ceil(room*.6));j--)if(/[؟?!.]["»”)]*$/.test(L[i+j-1])){n=j;break}
-      cards.push(L.slice(i,i+n));i+=n}}
+      if(i+n<L.length)for(let j=n;j>=Math.max(1,Math.ceil(room*.6));j--)if(/[؟?!.]["»”)]*$/.test(L[i+j-1].t)){n=j;break}
+      cards.push(L.slice(i,i+n));i+=n}L=[]};
+  for(const m of S.text.matchAll(/\n\s*\n|\n|\S+/g)){const w=m[0],a=m.index,b=a+w.length;
+    if(w[0]==="\n"){if(w.length>1)endPart();else if(S.keep==="1")endLine();continue}
+    if(line&&mctx.measureText(line.t+" "+w).width>max)endLine();
+    if(line){line.t+=" "+w;line.b=b}else line={t:w,a,b}}
+  endPart();
   if(!cards.length)cards=[[]];
-  cards=cards.map(lines=>{const words=lines.join(" ").split(/\s+/).filter(Boolean).length;return {lines,dur:S.auto==="1"?clamp(Math.round(words/2.4+1.5),4,60):+S.sec}});
+  cards=cards.map(P=>{const lines=P.map(l=>l.t),a=P.length?P[0].a:0,b=P.length?P[P.length-1].b:S.text.length,words=lines.join(" ").split(/\s+/).filter(Boolean).length;return {lines,a,b,at:P.map(l=>l.a),dur:S.auto==="1"?clamp(Math.round(words/2.4+1.5),4,60):+S.sec}});
   let t=0;for(const c of cards){c.t=t;t+=c.dur}cards.total=t;cur=clamp(cur,0,cards.length-1)}
 
 /* الرسم نفسه للمعاينة وللملف النهائي */
@@ -252,12 +257,13 @@ function paint(x,src,sw,sh,k){const w=W*k,h=H*k;
   put(tiny.getContext("2d"),27,48,Math.max(27/sw,48/sh));x.imageSmoothingQuality="high";x.drawImage(tiny,0,0,w,h);x.fillStyle="rgba(0,0,0,.32)";x.fillRect(0,0,w,h);put(x,w,h,Math.min(w/sw,h/sh))}
 function words(x,card,k,alpha=1){x.save();x.scale(k,k);const dark=S.ink==="#111111";
   if(S.shade>0){x.fillStyle=(dark?"rgba(255,255,255,":"rgba(0,0,0,")+S.shade/100+")";x.beginPath();x.roundRect(S.x,S.y,S.w,S.h,36);x.fill()}
+  if(editing&&x===vx){x.restore();return}
   x.globalAlpha=alpha;x.font=fontOf();x.direction="rtl";x.textAlign="center";x.textBaseline="middle";x.fillStyle=S.ink;x.shadowColor=dark?"rgba(255,255,255,.6)":"rgba(0,0,0,.7)";x.shadowBlur=12*k;
   const lh=S.size*S.lead,top=S.y+S.h/2-card.lines.length*lh/2;card.lines.forEach((l,i)=>x.fillText(l,S.x+S.w/2,top+lh*(i+.5),S.w-PAD));x.restore()}
 
 /* المعاينة */
 // اللقطات تُقرأ بمكتبة الفيديو نفسها التي تجهّز الملف، فلا نعتمد على مشغّل المتصفح
-const v=$("view"),vx=v.getContext("2d");let file=null,clip=null,frame=null,want=0,playing=false,start=0,busy=false;
+const v=$("view"),vx=v.getContext("2d");let editing=false,file=null,clip=null,frame=null,want=0,playing=false,start=0,busy=false;
 const draw=()=>{paint(vx,frame,frame?frame.width:0,frame?frame.height:0,v.width/W);words(vx,cards[cur],v.width/W)};
 async function openClip(f){if(!MB)throw {say:"لم تكتمل الصفحة. أغلقها وافتحها من جديد."};
   const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(f)});
@@ -286,11 +292,29 @@ async function roll(id,t0){const c=clip;try{for(let k=Math.floor(t0/c.duration);
 
 for(const id of ["size","w","h","lead","shade","sec"])$(id).oninput=()=>{const o=S[id];S[id]=+$(id).value;if(id==="w")S.x-=(S.w-o)/2;if(id==="h")S.y-=(S.h-o)/2;change()};
 document.querySelectorAll("[data-k]").forEach(g=>g.onclick=e=>{const b=e.target.closest("[data-v]");if(!b)return;S[g.dataset.k]=b.dataset.v;change();if(g.dataset.k==="font")document.fonts.load(fontOf(),"ابت").then(change).catch(()=>{})});
-$("text").value=S.text;$("text").oninput=()=>{S.text=$("text").value;change()};
+$("text").value=S.text=S.text.replace(/\r/g,"");$("text").oninput=()=>{S.text=$("text").value;change()};
+/* التعديل المباشر: خانة شفافة فوق المربع، بالخط والمقاس نفسيهما، فيها نص هذه البطاقة وحدها */
+const ed=$("edit");let head="",tail="";
+function fitEdit(){const k=$("stage").clientWidth/W,e=ed.style,pad=PAD*.7;e.font=fontOf();e.lineHeight=S.size*S.lead+"px";e.color=S.ink;e.width=S.w+"px";e.padding="0 "+PAD+"px";
+  e.textShadow=S.ink==="#111111"?"0 0 12px rgba(255,255,255,.6)":"0 0 12px rgba(0,0,0,.7)";e.height="0px";const h=Math.min(S.h-pad,Math.max(S.size*S.lead,ed.scrollHeight));e.height=h+"px";e.transform="translate("+S.x*k+"px,"+(S.y+(S.h-h)/2)*k+"px) scale("+k+")"}
+// أقرب حرف لموضع اللمس
+function spot(px,py){const c=cards[cur],lh=S.size*S.lead;if(!c.lines.length)return 0;const i=clamp(Math.floor((py-(S.y+S.h/2-c.lines.length*lh/2))/lh),0,c.lines.length-1),t=c.lines[i];
+  mctx.font=fontOf();const right=S.x+S.w/2+mctx.measureText(t).width/2;let best=0,gap=1e9;for(let n=0;n<=t.length;n++){const d=Math.abs(right-mctx.measureText(t.slice(0,n)).width-px);if(d<gap){gap=d;best=n}}
+  return clamp(c.at[i]+best-c.a,0,c.b-c.a)}
+function edit(px,py){if(busy||editing)return;stop();
+  if(S.keep==="0"){const mark=cards[cur].a;S.text=S.text.replace(/\n\s*\n|\n/g,m=>m.length>1?m:" ");S.keep="1";layout();cur=Math.max(0,cards.findLastIndex(c=>c.a<=mark));$("text").value=S.text;ui()}
+  const c=cards[cur],at=px==null?c.b-c.a:spot(px,py);head=S.text.slice(0,c.a);tail=S.text.slice(c.b);ed.value=S.text.slice(c.a,c.b);editing=true;ed.hidden=false;$("stage").classList.add("editing");$("pen").textContent="تم";fitEdit();draw();ed.focus({preventScroll:px!=null});ed.setSelectionRange(at,at)}
+function done(){if(!editing)return;editing=false;const at=head.length+ed.selectionStart;ed.hidden=true;$("stage").classList.remove("editing");$("pen").textContent="عدّل النص هنا";
+  layout();cur=Math.max(0,cards.findLastIndex(c=>c.a<=at));ui();draw();seek()}
+ed.oninput=()=>{const v=ed.value;S.text=v.trim()?head+v+tail:head.trimEnd()+(head.trim()&&tail.trim()?"\n":"")+tail.trimStart();$("text").value=S.text;fitEdit();save();clearOuts()};
+ed.onblur=done;let was=false;$("pen").onpointerdown=()=>{was=editing};$("pen").onclick=()=>{if(was||editing){was=false;ed.blur();done()}else edit()};
+addEventListener("resize",()=>{if(editing)fitEdit()});
+
 /* سحب المربع ونقاطه */
-let drag=null;const box=$("box");
-box.onpointerdown=e=>{if(busy)return;drag={h:e.target.dataset.h||"m",px:e.clientX,py:e.clientY,s:{...S},k:W/$("stage").clientWidth};box.setPointerCapture(e.pointerId);e.preventDefault()};
-box.onpointermove=e=>{if(!drag)return;const {h,s,k}=drag,dx=Math.round((e.clientX-drag.px)*k),dy=Math.round((e.clientY-drag.py)*k);
+let drag=null,moved=false;const box=$("box");
+box.onclick=e=>{if(moved||e.target.dataset.h)return;const q=$("stage").getBoundingClientRect(),k=W/q.width;edit((e.clientX-q.left)*k,(e.clientY-q.top)*k)};
+box.onpointerdown=e=>{if(busy)return;moved=false;drag={h:e.target.dataset.h||"m",px:e.clientX,py:e.clientY,s:{...S},k:W/$("stage").clientWidth};box.setPointerCapture(e.pointerId);e.preventDefault()};
+box.onpointermove=e=>{if(!drag)return;const {h,s,k}=drag,dx=Math.round((e.clientX-drag.px)*k),dy=Math.round((e.clientY-drag.py)*k);if(!moved&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<6)return;moved=true;
   if(h==="m"){S.x=s.x+dx;S.y=s.y+dy}
   if(h==="s")S.h=Math.min(s.h+dy,H-40-s.y);if(h==="e")S.w=Math.min(s.w+dx,W-20-s.x);
   if(h==="n"){S.y=clamp(s.y+dy,40,s.y+s.h-200);S.h=s.h+s.y-S.y}if(h==="w"){S.x=clamp(s.x+dx,20,s.x+s.w-360);S.w=s.w+s.x-S.x}

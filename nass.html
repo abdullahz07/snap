@@ -79,11 +79,13 @@ progress{width:100%;height:12px;accent-color:var(--sun)}
 </section>
 <section class="card"><h2>التجهيز</h2>
 <div class="g2" data-k="split"><button type="button" data-v="1">كل بطاقة مقطع مستقل</button><button type="button" data-v="0">فيديو واحد</button></div>
+<button type="button" id="seal" aria-pressed="false" hidden></button>
+<p class="small" id="sealtip" hidden>شكل الختم ولونه ومكانه من لسان الختم.</p>
 <button type="button" class="sun" id="make">جهّز البطاقات</button>
 <progress id="bar" max="1" value="0" hidden></progress>
 <p id="msg" role="status" aria-live="polite"></p>
 <div id="outs" style="display:grid;gap:10px"></div>
-<button type="button" class="sun" id="all" hidden>احفظ الكل</button>
+<button type="button" class="sun" id="all" hidden>شارك كل البطاقات</button>
 </section>
 </div></div>
 </main>
@@ -216,6 +218,39 @@ mediabunny/dist/modules/src/index.js:
    *)
 */
 </script>
+<script>const SEALS={"rect": {"r": 0.4439, "src": "/snap-studio/seal-rect.webp"}, "round": {"r": 0.9867, "src": "/snap-studio/seal-round.webp"}, "palm": {"r": 0.9933, "src": "/snap-studio/seal-palm.webp"}, "flower": {"r": 0.9883, "src": "/snap-studio/seal-flower.webp"}, "ain": {"r": 1.0558, "src": "/snap-studio/seal-ain.webp"}, "sign": {"r": 0.4213, "src": "/snap-studio/seal-sign.webp"}, "lines": {"r": 0.5913, "src": "/snap-studio/seal-lines.webp"}, "stack": {"r": 0.7086, "src": "/snap-studio/seal-stack.webp"}, "ring": {"r": 1.0, "src": "/snap-studio/seal-ring.webp"}};
+// الختم من لسان الختم نفسه، في نطاق خاص حتى لا تتعارض أسماؤه مع الصفحة
+const SEAL=(()=>{
+const STAMP={on:false,shape:"rect",wax:"#b22230",ink:"#ffecd6",size:330,fade:0,free:false,spot:"bl",x:240,y:1480};
+let stamp={...STAMP},maps=null,bank={},tinted=null,tintKey="";
+// أين يظهر الختم: لا يظهر، أو تاريخ يوم واحد، أو دائمًا. ولكل بطاقة استثناء
+const jget=q=>{try{return JSON.parse(localStorage.getItem(q))}catch(e){return null}},jset=(q,v)=>{try{localStorage.setItem(q,JSON.stringify(v))}catch(e){}};
+const localDay=()=>new Date().toLocaleDateString("en-CA"),sealMode=()=>{const m=jget("snap-seal");return m==="always"?"always":m===localDay()?"today":"none"};
+const sealOn=id=>{const m=jget("snap-seal-cards")||{};return id in m?!!m[id]:sealMode()!=="none"};
+function sealCard(id,v){const m=jget("snap-seal-cards")||{},t=localDay();for(const q of Object.keys(m))if(q!=="write"&&!q.startsWith(t))delete m[q];if(v===(sealMode()!=="none"))delete m[id];else m[id]=v?1:0;jset("snap-seal-cards",m)}
+const lastStamp=()=>{try{const t=JSON.parse(localStorage.getItem("snap-stamp"))||{};return {shape:t.shape in SEALS?t.shape:undefined,wax:t.wax,ink:t.ink,size:t.size,fade:t.fade,free:t.free,spot:t.spot,x:t.x,y:t.y}}catch(e){return{}}};
+const known=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>k in STAMP&&typeof v===typeof STAMP[k]));
+// في بطاقة المصحف يبقى الختم في الشريط العلوي، فالأشكال الطويلة يحل محلها التوقيع
+const strip=s=>{if(SEALS[s.shape].r>.5)s.shape="sign";s.size=Math.min(230,Math.floor(104/SEALS[s.shape].r));return s};
+async function sealMaps(){const q=stamp.shape in SEALS?stamp.shape:"rect";if(bank[q])return maps=bank[q];const i=new Image();i.src=SEALS[q].src;await i.decode();const k=document.createElement("canvas"),c=k.getContext("2d",{willReadFrequently:true});k.width=i.naturalWidth;k.height=i.naturalHeight;c.drawImage(i,0,0);
+  const d=c.getImageData(0,0,k.width,k.height).data,w=k.width,h=k.height/6,n=w*h,m=new Uint8Array(n*6);for(let a=0;a<n*6;a++)m[a]=d[a*4];return maps=bank[q]={w,h,n,m}}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+// اللون يُحسب لكل نقطة: ظل الشمع، ثم اللوح الداكن خلف الاسم، ثم اللمعة، ثم الاسم البارز
+async function tint(){const {w,h,n,m}=await sealMaps(),key=stamp.shape+stamp.wax+stamp.ink;if(tinted&&tintKey===key)return tinted;const W=rgb(stamp.wax),I=rgb(stamp.ink),lum=(.299*W[0]+.587*W[1]+.114*W[2])/255,lo=.33+.17*lum,pl=.3+.1*lum,sh=.22-.07*lum;
+  const k=document.createElement("canvas");k.width=w;k.height=h;const c=k.getContext("2d"),D=c.createImageData(w,h),d=D.data;
+  for(let a=0;a<n;a++){const s=m[a]/255,p=1-pl*m[n+a]/255,q=m[2*n+a]*sh,x=m[3*n+a]/255,t=.78+.22*m[4*n+a]/255;
+    for(let j=0;j<3;j++)d[a*4+j]=Math.min(255,(W[j]*(lo+(1-lo)*s)*p+q)*(1-x)+I[j]*t*x);d[a*4+3]=m[5*n+a]}
+  c.putImageData(D,0,0);tinted=k;tintKey=key;return k}
+// مكان الختم. الأماكن الثابتة تبتعد عن العنوان والنص وحدها
+function place(under,above,img){const w=stamp.size,h=w*maps.h/maps.w,clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
+  if(stamp.free)return [clamp(stamp.x-w/2,0,1080-w),clamp(stamp.y-h/2,0,1920-h),w,h];
+  const [r,q]=stamp.spot,x=q==="l"?84:q==="c"?540-w/2:996-w;let y=r==="m"?925-h/2:r==="t"?(img&&h<=105?118-h/2:Math.max(280,under+16)):1584-h;
+  if(r==="b"&&above&&x+w>290)y=Math.max(270,above-h-14);return [x,y,w,h]}
+function press(c,b){c.save();c.globalAlpha=1-stamp.fade/100;c.shadowColor="rgba(0,0,0,.45)";c.shadowBlur=b[2]*.03;c.shadowOffsetX=b[2]*.008;c.shadowOffsetY=b[2]*.013;c.imageSmoothingQuality="high";c.drawImage(tinted,b[0],b[1],b[2],b[3]);c.restore()}
+
+ return {mode:sealMode,async layer(w,h){stamp={...STAMP,...known(lastStamp())};if(!(stamp.shape in SEALS))stamp.shape="rect";await tint();
+   const b=place(260,0,false),sx=w/1080,sy=h/1920,k=Math.min(sx,sy),c=document.createElement("canvas");c.width=w;c.height=h;
+   press(c.getContext("2d"),[b[0]*sx+b[2]*(sx-k)*(b[0]+b[2]/2)/1080,b[1]*sy+b[3]*(sy-k)*(b[1]+b[3]/2)/1920,b[2]*k,b[3]*k]);c.top=b[1];c.bottom=b[1]+b[3];return c}}})();</script>
 <script>{
 "use strict";
 const DRAFT="";
@@ -264,7 +299,13 @@ function words(x,card,k,alpha=1){x.save();x.scale(k,k);const dark=S.ink==="#1111
 /* المعاينة */
 // اللقطات تُقرأ بمكتبة الفيديو نفسها التي تجهّز الملف، فلا نعتمد على مشغّل المتصفح
 const v=$("view"),vx=v.getContext("2d");let editing=false,file=null,clip=null,frame=null,want=0,playing=false,start=0,busy=false;
-const draw=()=>{paint(vx,frame,frame?frame.width:0,frame?frame.height:0,v.width/W);words(vx,cards[cur],v.width/W)};
+// الختم المحفوظ في لسان الختم، يُرسم مرة ويوضع فوق كل لقطة
+const SL=typeof SEAL==="undefined"?null:SEAL;let mark=null;if(typeof S.seal!=="boolean")S.seal=!!SL&&SL.mode()!=="none";
+async function stampOn(){mark=null;let ok=!!SL;if(SL)try{const m=await SL.layer(W,H);mark=S.seal?m:null}catch(e){ok=false}
+  $("seal").hidden=$("sealtip").hidden=!ok;$("seal").setAttribute("aria-pressed",S.seal);$("seal").textContent=S.seal?"✓ مع ختمك":"بلا ختم، اضغط لإضافة ختمك";draw()}
+$("seal").onclick=()=>{S.seal=!S.seal;save();clearOuts();stampOn()};
+addEventListener("storage",e=>{if(e.key==="snap-stamp"){clearOuts();stampOn()}});
+const draw=()=>{paint(vx,frame,frame?frame.width:0,frame?frame.height:0,v.width/W);words(vx,cards[cur],v.width/W);if(mark)vx.drawImage(mark,0,0,v.width,v.height)};
 async function openClip(f){if(!MB)throw {say:"لم تكتمل الصفحة. أغلقها وافتحها من جديد."};
   const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(f)});
   try{const vt=await input.getPrimaryVideoTrack();if(!vt)throw {say:"هذا الملف ليس فيديو."};if(!await vt.canDecode())throw {say:"نوع هذا الفيديو غير مدعوم على هذا الجهاز."};
@@ -356,7 +397,7 @@ async function film(list,tell){
         if(k!==loop){if(it)await it.return?.();loop=k;it=sink.canvases(Math.max(first,need-.1))[Symbol.asyncIterator]();a=null;b=(await it.next()).value||null}
         while(b&&b.timestamp<=need+1e-3){a=b;b=(await it.next()).value||null}
         const fr=a||b,card=list.findLast(q=>q.t<=u+1e-6)||list[0];paint(x,fr&&fr.canvas,fr?fr.canvas.width:0,fr?fr.canvas.height:0,1);
-        const p=u-card.t;words(x,card,1,list.length>1?clamp(Math.min(p/.4,(card.dur-p)/.4),0,1):1);
+        const p=u-card.t;words(x,card,1,list.length>1?clamp(Math.min(p/.4,(card.dur-p)/.4),0,1):1);if(mark)x.drawImage(mark,0,0);
         await vs.add(f/FPS,1/FPS);tell(f/N)}
       if(it)await it.return?.();vs.close()};
     const hear=async()=>{if(!as)return;for(let p=0;p<sound.length;p+=SR){const n=Math.min(SR,sound.length-p),b=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:SR});for(let c=0;c<2;c++)b.copyToChannel(sound.getChannelData(c).subarray(p,p+n),c);await as.add(b)}as.close()};
@@ -379,11 +420,11 @@ $("make").onclick=async()=>{if(busy)return;if(!file){say("اختر الفيدي�
     const jobs=S.split==="1"?cards.map(c=>[c]):[[...cards]];let done=0;const made=[];
     for(const [i,j] of jobs.entries()){const len=j.reduce((a,c)=>a+c.dur,0);say(jobs.length>1?"يجهّز البطاقة "+(i+1)+" من "+jobs.length+". أبقِ الصفحة مفتوحة.":"يجهّز الفيديو. أبقِ الصفحة مفتوحة.");
       const b=await film(j,p=>{$("bar").value=(done+p*len)/cards.total});done+=len;const f=new File([b],jobs.length>1?"card-"+String(i+1).padStart(2,"0")+".mp4":"video.mp4",{type:"video/mp4"});made.push(f);
-      const r=document.createElement("div"),s=document.createElement("span"),k=document.createElement("button");r.className="out";s.textContent=(jobs.length>1?"بطاقة "+(i+1):"الفيديو")+"، "+time(len)+"، "+(b.size/1048576).toFixed(1)+" م.ب";k.type="button";k.textContent="احفظ";k.onclick=()=>hand([f]);r.append(s,k);$("outs").append(r)}
+      const r=document.createElement("div"),s=document.createElement("span"),k=document.createElement("button");r.className="out";s.textContent=(jobs.length>1?"بطاقة "+(i+1):"الفيديو")+"، "+time(len)+"، "+(b.size/1048576).toFixed(1)+" م.ب";k.type="button";k.textContent="شارك";k.onclick=()=>hand([f]);r.append(s,k);$("outs").append(r)}
     outs=made;$("all").hidden=outs.length<2;say(outs.length>1?"جاهز. انشر المقاطع في سناب بترتيب أرقامها.":"جاهز.")}
   catch(e){$("outs").replaceChildren();outs=[];say(e&&e.say||"لم يكتمل التجهيز. جرّب فيديو أقصر أو «بلا صوت»."+(e&&e.message?" ("+String(e.message).slice(0,80)+")":""))}
   busy=false;$("cols").querySelectorAll("button,input,textarea").forEach(e=>e.disabled=false);$("bar").hidden=true;ui();try{lock&&lock.release()}catch(e){}};
-layout();change();document.fonts.load(fontOf(),"ابت").then(change).catch(()=>{});document.fonts.ready.then(()=>{layout();ui();draw()});
+layout();change();stampOn();document.fonts.load(fontOf(),"ابت").then(change).catch(()=>{});document.fonts.ready.then(()=>{layout();ui();draw()});
 }</script>
 </body>
 </html>
